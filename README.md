@@ -1,6 +1,6 @@
 # Life-Maxxing
 
-A personal iPhone planner. This is milestone 0: a bare app that proves installing, saving and reminders work before any features are built.
+A personal iPhone planner. The app is still the milestone 0 install test. `PlannerCore` holds the planner's rules (pace, repeats and reminders) and their tests, and is not connected to the app yet.
 
 Needs iOS 17 or later. Uses no server and no paid Apple Developer account.
 
@@ -12,7 +12,7 @@ Needs iOS 17 or later. Uses no server and no paid Apple Developer account.
 
 ## Install or update
 
-1. On GitHub, open **Actions**, then the latest **Build IPA** run. Download `LifeMaxxing-<number>` and unzip it.
+1. On GitHub, open **Actions**, then the latest **Build IPA** run with a green tick. Download `LifeMaxxing-<number>` and unzip it.
 2. Drop `LifeMaxxing.ipa` into Sideloadly and enter your Apple ID. Type it only into Sideloadly.
 3. Set the custom bundle ID to `com.lifemaxxing.planner`.
 4. Leave automatic refresh **off** for now. Test 3 needs the signature to run out.

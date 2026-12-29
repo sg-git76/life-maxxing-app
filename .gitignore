@@ -5,3 +5,5 @@ xcuserdata/
 *.ipa
 *.mobileprovision
 *.lifemaxx
+.build/
+*.zip

@@ -9,6 +9,15 @@ permissions:
   contents: read
 
 jobs:
+  # Runs beside the build. Only install an IPA from a run where both jobs are green.
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the planner rules
+        run: swift test --package-path PlannerCore
+
   ipa:
     runs-on: macos-26
     timeout-minutes: 30
