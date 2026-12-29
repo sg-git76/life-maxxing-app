@@ -74,19 +74,109 @@ public enum SchemaV2: VersionedSchema {
     }
 }
 
+/// Adds goals. Entries and media point to their goal by id.
+public enum SchemaV3: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(3, 0, 0) }
+    public static var models: [any PersistentModel.Type] {
+        SchemaV2.models + [GoalRecord.self, ProgressRecord.self, MediaRecord.self]
+    }
+
+    @Model
+    final class GoalRecord {
+        @Attribute(.unique) var goalID: UUID
+        var title: String
+        var unit: String
+        /// month or year
+        var horizon: String
+        var startDate: Date
+        var startValue: Double
+        var originalTarget: Double
+        var target: Double
+        var deadline: Date
+        var baselineDate: Date
+        var baselineValue: Double
+        /// active, achieved or dropped
+        var state: String
+
+        init(goalID: UUID) {
+            self.goalID = goalID
+            title = ""
+            unit = ""
+            horizon = ""
+            startDate = .distantPast
+            startValue = 0
+            originalTarget = 0
+            target = 0
+            deadline = .distantPast
+            baselineDate = .distantPast
+            baselineValue = 0
+            state = ""
+        }
+    }
+
+    @Model
+    final class ProgressRecord {
+        @Attribute(.unique) var entryID: UUID
+        var goalID: UUID
+        var date: Date
+        var total: Double
+        var note: String
+
+        init(entryID: UUID, goalID: UUID, date: Date, total: Double, note: String) {
+            self.entryID = entryID
+            self.goalID = goalID
+            self.date = date
+            self.total = total
+            self.note = note
+        }
+    }
+
+    /// The file itself is in the app's media folder.
+    @Model
+    final class MediaRecord {
+        @Attribute(.unique) var mediaID: UUID
+        var goalID: UUID
+        /// The entry it proves. Nil for a why video.
+        var entryID: UUID?
+        var fileName: String
+        /// photo or video
+        var kind: String
+        var addedAt: Date
+        var seconds: Double?
+        var byteCount: Int
+
+        init(
+            mediaID: UUID, goalID: UUID, entryID: UUID?, fileName: String, kind: String,
+            addedAt: Date, seconds: Double?, byteCount: Int
+        ) {
+            self.mediaID = mediaID
+            self.goalID = goalID
+            self.entryID = entryID
+            self.fileName = fileName
+            self.kind = kind
+            self.addedAt = addedAt
+            self.seconds = seconds
+            self.byteCount = byteCount
+        }
+    }
+}
+
 public typealias ProofNote = SchemaV1.ProofNote
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self] }
     static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
+        [
+            .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
+            .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+        ]
     }
 }
 
 public enum PlannerContainer {
     /// Nil uses the app's normal place, the one milestone 0 used.
     public static func open(at url: URL? = nil, inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV2.self)
+        let schema = Schema(versionedSchema: SchemaV3.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration(schema: schema, url: url)

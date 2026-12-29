@@ -25,7 +25,7 @@ struct CalendarStrip<Item: View>: View {
                         .frame(width: itemWidth, height: Self.height)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SteadyButtonStyle())
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .visualEffect { content, proxy in
                     let x = proxy.frame(in: .named("calendar.strip")).midX

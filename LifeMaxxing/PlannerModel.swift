@@ -66,13 +66,46 @@ final class PlannerModel {
         toggleDone(occurrence)
     }
 
+    // MARK: Goals
+
+    @discardableResult
+    func saveGoal(_ goal: Goal, message: String) -> Bool {
+        commit(message) { $0.save(goal) }
+    }
+
+    /// Copies the photo or video in first, so a saved goal never points to a missing file.
+    /// Returns what went wrong, or nil once everything is saved.
+    func saveGoal(message: String, adding pending: PendingMedia?, make: (MediaItem?) -> Goal?) -> String? {
+        do {
+            let item = try pending.map { try MediaStore.keep($0, at: now) }
+            guard let goal = make(item), saveGoal(goal, message: message) else {
+                if let item { MediaStore.delete([item]) }
+                defer { errorMessage = nil }
+                return errorMessage ?? "Nothing was changed."
+            }
+            pending?.discard()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    @discardableResult
+    func deleteGoal(_ id: Goal.ID) -> Bool {
+        commit("Goal deleted") { $0.deleteGoal(id) }
+    }
+
+    // MARK: Undo
+
     func undo() {
         guard let previous = toast?.previous else { return }
         commit(nil) { $0 = previous }
     }
 
     func dismissToast(_ id: Toast.ID) {
-        if toast?.id == id { toast = nil }
+        guard let current = toast, current.id == id else { return }
+        toast = nil
+        MediaStore.delete(current.previous.media.subtracting(state.media))
     }
 
     /// The screens only change once the save has worked.
@@ -91,6 +124,10 @@ final class PlannerModel {
         }
         state = new
         // Undo returns to the state before the latest change, so an older offer must go.
+        // Files go too, once neither the planner nor the new offer needs them.
+        var unused = old.media.union(toast?.previous.media ?? []).subtracting(new.media)
+        if message != nil { unused.subtract(old.media) }
+        MediaStore.delete(unused)
         toast = message.map { Toast(text: $0, previous: old) }
         refreshReminders()
         return true

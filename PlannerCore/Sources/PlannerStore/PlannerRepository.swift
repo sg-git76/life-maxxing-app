@@ -31,7 +31,7 @@ public final class PlannerRepository {
             }
             marks[OccurrenceKey(taskID: record.taskID, day: day)] = mark
         }
-        return PlannerState(tasks: tasks, marks: marks)
+        return PlannerState(tasks: tasks, marks: marks, goals: try loadGoals())
     }
 
     /// Saves everything or nothing.
@@ -56,12 +56,101 @@ public final class PlannerRepository {
             for key in changes.deletedMarks {
                 if let record = try markRecord(key) { context.delete(record) }
             }
+            for goal in changes.savedGoals { try save(goal) }
+            for id in changes.deletedGoalIDs { try deleteGoal(id) }
             try context.save()
         } catch {
             context.rollback()
             throw error
         }
     }
+
+    // MARK: Goals
+
+    private func loadGoals() throws -> [Goal] {
+        let media = try context.fetch(FetchDescriptor<SchemaV3.MediaRecord>())
+        let proofs = Dictionary(
+            try media.compactMap { record in try record.entryID.map { ($0, try record.value()) } },
+            uniquingKeysWith: { _, last in last }
+        )
+        let whys = Dictionary(grouping: media.filter { $0.entryID == nil }, by: \.goalID)
+        let entries = Dictionary(grouping: try context.fetch(FetchDescriptor<SchemaV3.ProgressRecord>()), by: \.goalID)
+
+        return try context.fetch(FetchDescriptor<SchemaV3.GoalRecord>()).map { record in
+            guard let horizon = GoalHorizon(rawValue: record.horizon),
+                  let state = GoalState(rawValue: record.state) else {
+                throw PlannerStoreError.unreadable("\(record.title), \(record.horizon) \(record.state)")
+            }
+            return Goal(
+                id: record.goalID, title: record.title, unit: record.unit, horizon: horizon,
+                startDate: record.startDate, startValue: record.startValue,
+                originalTarget: record.originalTarget, target: record.target, deadline: record.deadline,
+                baselineDate: record.baselineDate, baselineValue: record.baselineValue, state: state,
+                entries: (entries[record.goalID] ?? []).map {
+                    ProgressEntry(id: $0.entryID, date: $0.date, total: $0.total, note: $0.note, proof: proofs[$0.entryID])
+                },
+                whys: try (whys[record.goalID] ?? []).map { try $0.value() }
+            )
+        }
+    }
+
+    /// Entries and media never change once saved, so only new and removed ones are written.
+    private func save(_ goal: Goal) throws {
+        let record: SchemaV3.GoalRecord
+        if let existing = try goalRecord(goal.id) {
+            record = existing
+        } else {
+            record = SchemaV3.GoalRecord(goalID: goal.id)
+            context.insert(record)
+        }
+        record.update(from: goal)
+
+        let oldEntries = try entryRecords(of: goal.id)
+        let entryIDs = Set(goal.entries.map(\.id))
+        for old in oldEntries where !entryIDs.contains(old.entryID) { context.delete(old) }
+        let oldEntryIDs = Set(oldEntries.map(\.entryID))
+        for entry in goal.entries where !oldEntryIDs.contains(entry.id) {
+            context.insert(SchemaV3.ProgressRecord(
+                entryID: entry.id, goalID: goal.id, date: entry.date, total: entry.total, note: entry.note
+            ))
+        }
+
+        let oldMedia = try mediaRecords(of: goal.id)
+        let mediaIDs = Set(goal.media.map(\.id))
+        for old in oldMedia where !mediaIDs.contains(old.mediaID) { context.delete(old) }
+        let oldMediaIDs = Set(oldMedia.map(\.mediaID))
+        func insert(_ item: MediaItem, entryID: UUID?) {
+            guard !oldMediaIDs.contains(item.id) else { return }
+            context.insert(SchemaV3.MediaRecord(
+                mediaID: item.id, goalID: goal.id, entryID: entryID, fileName: item.fileName,
+                kind: item.kind.rawValue, addedAt: item.addedAt, seconds: item.seconds, byteCount: item.byteCount
+            ))
+        }
+        for why in goal.whys { insert(why, entryID: nil) }
+        for entry in goal.entries {
+            if let proof = entry.proof { insert(proof, entryID: entry.id) }
+        }
+    }
+
+    private func deleteGoal(_ id: UUID) throws {
+        if let record = try goalRecord(id) { context.delete(record) }
+        for entry in try entryRecords(of: id) { context.delete(entry) }
+        for media in try mediaRecords(of: id) { context.delete(media) }
+    }
+
+    private func goalRecord(_ id: UUID) throws -> SchemaV3.GoalRecord? {
+        try context.fetch(FetchDescriptor<SchemaV3.GoalRecord>(predicate: #Predicate { $0.goalID == id })).first
+    }
+
+    private func entryRecords(of id: UUID) throws -> [SchemaV3.ProgressRecord] {
+        try context.fetch(FetchDescriptor<SchemaV3.ProgressRecord>(predicate: #Predicate { $0.goalID == id }))
+    }
+
+    private func mediaRecords(of id: UUID) throws -> [SchemaV3.MediaRecord] {
+        try context.fetch(FetchDescriptor<SchemaV3.MediaRecord>(predicate: #Predicate { $0.goalID == id }))
+    }
+
+    // MARK: Tasks
 
     private func inserted(_ record: SchemaV2.PlannerTask) -> SchemaV2.PlannerTask {
         context.insert(record)
@@ -77,6 +166,33 @@ public final class PlannerRepository {
         return try context.fetch(
             FetchDescriptor<SchemaV2.TaskOccurrence>(predicate: #Predicate { $0.key == storageKey })
         ).first
+    }
+}
+
+private extension SchemaV3.GoalRecord {
+    func update(from goal: Goal) {
+        title = goal.title
+        unit = goal.unit
+        horizon = goal.horizon.rawValue
+        startDate = goal.startDate
+        startValue = goal.startValue
+        originalTarget = goal.originalTarget
+        target = goal.target
+        deadline = goal.deadline
+        baselineDate = goal.baselineDate
+        baselineValue = goal.baselineValue
+        state = goal.state.rawValue
+    }
+}
+
+private extension SchemaV3.MediaRecord {
+    func value() throws -> MediaItem {
+        guard let kind = MediaKind(rawValue: self.kind) else {
+            throw PlannerStoreError.unreadable("\(fileName) \(self.kind)")
+        }
+        return MediaItem(
+            id: mediaID, fileName: fileName, kind: kind, addedAt: addedAt, seconds: seconds, byteCount: byteCount
+        )
     }
 }
 

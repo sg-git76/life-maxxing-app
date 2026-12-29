@@ -4,15 +4,31 @@ public enum EditScope: CaseIterable, Sendable {
     case onlyThisDay, thisAndFollowing, all
 }
 
-/// Every task, plus the days that differ from their repeat rule.
+/// Every goal and task, plus the days that differ from their repeat rule.
 /// A plain value, so undo is simply going back to the previous one.
 public struct PlannerState: Equatable, Sendable {
     public private(set) var tasks: [UUID: PlannedTask]
     public private(set) var marks: [OccurrenceKey: OccurrenceMark]
+    public private(set) var goals: [UUID: Goal]
 
-    public init(tasks: [PlannedTask] = [], marks: [OccurrenceKey: OccurrenceMark] = [:]) {
+    public init(
+        tasks: [PlannedTask] = [], marks: [OccurrenceKey: OccurrenceMark] = [:], goals: [Goal] = []
+    ) {
         self.tasks = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         self.marks = marks
+        self.goals = Dictionary(goals.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    }
+
+    /// Every photo and video in use.
+    public var media: Set<MediaItem> { Set(goals.values.flatMap(\.media)) }
+
+    /// Adds the goal, or replaces the one with the same id.
+    public mutating func save(_ goal: Goal) {
+        goals[goal.id] = goal
+    }
+
+    public mutating func deleteGoal(_ id: Goal.ID) {
+        goals[id] = nil
     }
 
     /// Earliest first. Longer tasks come first when two start together.
@@ -141,6 +157,8 @@ public struct PlannerChanges: Equatable, Sendable {
     public var deletedTaskIDs: [UUID] = []
     public var savedMarks: [OccurrenceKey: OccurrenceMark] = [:]
     public var deletedMarks: [OccurrenceKey] = []
+    public var savedGoals: [Goal] = []
+    public var deletedGoalIDs: [UUID] = []
 
     public var isEmpty: Bool { self == PlannerChanges() }
 
@@ -151,5 +169,7 @@ public struct PlannerChanges: Equatable, Sendable {
         deletedTaskIDs = old.tasks.keys.filter { new.tasks[$0] == nil }
         savedMarks = new.marks.filter { old.marks[$0.key] != $0.value }
         deletedMarks = old.marks.keys.filter { new.marks[$0] == nil }
+        savedGoals = new.goals.values.filter { old.goals[$0.id] != $0 }
+        deletedGoalIDs = old.goals.keys.filter { new.goals[$0] == nil }
     }
 }

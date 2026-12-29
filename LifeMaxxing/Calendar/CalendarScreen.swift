@@ -12,7 +12,6 @@ struct CalendarScreen: View {
     }
 
     @Environment(PlannerModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
     @State private var mode = Mode.day
     /// Nil follows today, so the app opens on the right day after midnight.
     @State private var chosenDay: Day?
@@ -25,10 +24,7 @@ struct CalendarScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Picker("View", selection: $mode) {
-                ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
+            SlidingToggle(options: Mode.allCases, selection: $mode) { $0.rawValue }
             .padding(.horizontal, 16)
             strip
             Divider()
@@ -56,12 +52,6 @@ struct CalendarScreen: View {
             show(day)
             mode = .day
             model.requestedDay = nil
-        }
-        .task(id: scenePhase) {
-            while !Task.isCancelled, scenePhase == .active {
-                model.updateNow()
-                try? await Task.sleep(for: .seconds(15))
-            }
         }
     }
 
@@ -107,14 +97,14 @@ struct CalendarScreen: View {
             CalendarStrip(selection: day, step: 1, itemWidth: 56, onSelect: show) { item, isSelected in
                 DayStripItem(day: item, isToday: item == model.today, isSelected: isSelected)
             }
-            .modifier(Shown(isShown: mode == .day))
+            .modifier(Layer(isShown: mode == .day, isUpper: false))
             CalendarStrip(selection: weekStart, step: 7, itemWidth: 148, onSelect: showWeek) { start, isSelected in
                 WeekStripItem(
                     start: start, isThisWeek: start == model.today.startOfWeek(firstWeekday: .first),
                     isSelected: isSelected
                 )
             }
-            .modifier(Shown(isShown: mode == .week))
+            .modifier(Layer(isShown: mode == .week, isUpper: true))
         }
     }
 
@@ -128,7 +118,7 @@ struct CalendarScreen: View {
                 onDrop: drop,
                 onShowDay: show
             )
-            .modifier(Shown(isShown: mode == .day))
+            .modifier(Layer(isShown: mode == .day, isUpper: false))
             GeometryReader { geometry in
                 // The width can be 0 for a moment while the screen is first laid out.
                 let width = max(1, geometry.size.width)
@@ -151,7 +141,7 @@ struct CalendarScreen: View {
                 // Positions depend on the width.
                 .id(width)
             }
-            .modifier(Shown(isShown: mode == .week))
+            .modifier(Layer(isShown: mode == .week, isUpper: true))
         }
     }
 
@@ -187,40 +177,18 @@ struct CalendarScreen: View {
     }
 }
 
-/// Fades a view out and makes it untouchable, without throwing it away.
-private struct Shown: ViewModifier {
+/// Keeps a view loaded while the other one is in use.
+/// The upper view fades over the lower one, which stays solid, so the background never shows through.
+private struct Layer: ViewModifier {
     let isShown: Bool
+    let isUpper: Bool
 
     func body(content: Content) -> some View {
         content
-            .opacity(isShown ? 1 : 0)
+            .background(Color(.systemBackground))
+            .opacity(isShown || !isUpper ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: isShown)
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)
-    }
-}
-
-private struct ToastView: View {
-    @Environment(PlannerModel.self) private var model
-
-    var body: some View {
-        if let toast = model.toast {
-            HStack {
-                Text(toast.text)
-                Spacer()
-                Button("Undo") { model.undo() }
-                    .fontWeight(.semibold)
-                    .frame(minHeight: 44)
-            }
-            .foregroundStyle(Color(.systemBackground))
-            .padding(.horizontal, 16)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary))
-            .padding(12)
-            .task(id: toast.id) {
-                AccessibilityNotification.Announcement(toast.text).post()
-                try? await Task.sleep(for: .seconds(6))
-                if !Task.isCancelled { model.dismissToast(toast.id) }
-            }
-        }
     }
 }

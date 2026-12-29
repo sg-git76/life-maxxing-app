@@ -67,10 +67,11 @@ struct LifeMaxxingApp: App {
 
 struct RootView: View {
     private enum Page {
-        case calendar, settings
+        case calendar, goals, settings
     }
 
     @Environment(PlannerModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = Page.calendar
 
     var body: some View {
@@ -78,12 +79,21 @@ struct RootView: View {
             CalendarScreen()
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(Page.calendar)
+            GoalsScreen()
+                .tabItem { Label("Goals", systemImage: "flag") }
+                .tag(Page.goals)
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(Page.settings)
         }
         .onChange(of: model.requestedDay, initial: true) { _, day in
             if day != nil { tab = .calendar }
+        }
+        .task(id: scenePhase) {
+            while !Task.isCancelled, scenePhase == .active {
+                model.updateNow()
+                try? await Task.sleep(for: .seconds(15))
+            }
         }
     }
 }

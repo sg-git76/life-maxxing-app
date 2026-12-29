@@ -1,6 +1,6 @@
 # Life-Maxxing
 
-A personal iPhone planner. It has a day and week calendar with task reminders. Goals come next.
+A personal iPhone planner. It has a day and week calendar with task reminders, and monthly and yearly goals with a "why" video and proof of progress.
 
 A push builds only the app. To run the tests as well, open **Actions › Build IPA › Run workflow**.
 
