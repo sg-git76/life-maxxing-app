@@ -1,8 +1,12 @@
 # Life-Maxxing
 
-A personal iPhone planner. The app is still the milestone 0 install test. `PlannerCore` holds the planner's rules (pace, repeats and reminders) and their tests, and is not connected to the app yet.
+A personal iPhone planner. It has a day and week calendar so far. Reminders and goals come next.
 
-Needs iOS 17 or later. Uses no server and no paid Apple Developer account.
+- `LifeMaxxing`: the app's screens.
+- `PlannerCore`: the rules (pace, repeats, reminders, calendar layout) and the saved data, with their tests.
+- `LifeMaxxingUITests`: tests that tap and drag in a simulated iPhone.
+
+Needs iOS 18 or later. Uses no server and no paid Apple Developer account.
 
 ## Set up Windows once
 
@@ -21,7 +25,9 @@ Needs iOS 17 or later. Uses no server and no paid Apple Developer account.
 
 **Never delete the app to update it.** Install over it with the same Apple ID and bundle ID, or your data is lost.
 
-## Milestone 0 tests
+## Install tests
+
+These are in the app under **Settings**.
 
 | Test | Do this | Pass |
 |---|---|---|

@@ -6,21 +6,32 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B10000000000000000000001 /* PlannerCore in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000003 /* PlannerCore */; };
+		B10000000000000000000002 /* PlannerStore in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000004 /* PlannerStore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B1000000000000000000000A /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000009 /* Project object */; proxyType = 1; remoteGlobalIDString = A10000000000000000000006; remoteInfo = LifeMaxxing; };
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* LifeMaxxing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LifeMaxxing.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000006 /* LifeMaxxingUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LifeMaxxingUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000002 /* LifeMaxxing */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LifeMaxxing; sourceTree = "<group>"; };
+		B10000000000000000000007 /* LifeMaxxingUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LifeMaxxingUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A10000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (B10000000000000000000001 /* PlannerCore in Frameworks */, B10000000000000000000002 /* PlannerStore in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000002 /* LifeMaxxing */, A10000000000000000000005 /* Products */, ); sourceTree = "<group>"; };
-		A10000000000000000000005 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000001 /* LifeMaxxing.app */, ); name = Products; sourceTree = "<group>"; };
+		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000002 /* LifeMaxxing */, B10000000000000000000007 /* LifeMaxxingUITests */, A10000000000000000000005 /* Products */, ); sourceTree = "<group>"; };
+		A10000000000000000000005 /* Products */ = {isa = PBXGroup; children = (A10000000000000000000001 /* LifeMaxxing.app */, B10000000000000000000006 /* LifeMaxxingUITests.xctest */, ); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -41,10 +52,31 @@
 			);
 			name = LifeMaxxing;
 			packageProductDependencies = (
+				B10000000000000000000003 /* PlannerCore */,
+				B10000000000000000000004 /* PlannerStore */,
 			);
 			productName = LifeMaxxing;
 			productReference = A10000000000000000000001 /* LifeMaxxing.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B10000000000000000000008 /* LifeMaxxingUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1000000000000000000000C /* Build configuration list for PBXNativeTarget "LifeMaxxingUITests" */;
+			buildPhases = (
+				B10000000000000000000009 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B1000000000000000000000B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B10000000000000000000007 /* LifeMaxxingUITests */,
+			);
+			name = LifeMaxxingUITests;
+			productName = LifeMaxxingUITests;
+			productReference = B10000000000000000000006 /* LifeMaxxingUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -59,6 +91,10 @@
 					A10000000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					B10000000000000000000008 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A10000000000000000000006;
+					};
 				};
 			};
 			buildConfigurationList = A1000000000000000000000A /* Build configuration list for PBXProject "LifeMaxxing" */;
@@ -70,12 +106,16 @@
 			);
 			mainGroup = A10000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B10000000000000000000005 /* XCLocalSwiftPackageReference "PlannerCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000005 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				A10000000000000000000006 /* LifeMaxxing */,
+				B10000000000000000000008 /* LifeMaxxingUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -86,7 +126,12 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		A10000000000000000000007 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B10000000000000000000009 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B1000000000000000000000B /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = A10000000000000000000006 /* LifeMaxxing */; targetProxy = B1000000000000000000000A /* PBXContainerItemProxy */; };
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1000000000000000000000C /* Debug */ = {
@@ -95,7 +140,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_TESTABILITY = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -109,7 +154,7 @@
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 5.0;
@@ -128,7 +173,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lifemaxxing.planner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
@@ -146,10 +191,38 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lifemaxxing.planner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B1000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifemaxxing.planner.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LifeMaxxing;
+			};
+			name = Debug;
+		};
+		B1000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lifemaxxing.planner.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LifeMaxxing;
 			};
 			name = Release;
 		};
@@ -158,7 +231,17 @@
 /* Begin XCConfigurationList section */
 		A1000000000000000000000A /* Build configuration list for PBXProject "LifeMaxxing" */ = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000C /* Debug */, A1000000000000000000000D /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A1000000000000000000000B /* Build configuration list for PBXNativeTarget "LifeMaxxing" */ = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E /* Debug */, A1000000000000000000000F /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B1000000000000000000000C /* Build configuration list for PBXNativeTarget "LifeMaxxingUITests" */ = {isa = XCConfigurationList; buildConfigurations = (B1000000000000000000000D /* Debug */, B1000000000000000000000E /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B10000000000000000000005 /* XCLocalSwiftPackageReference "PlannerCore" */ = {isa = XCLocalSwiftPackageReference; relativePath = PlannerCore; };
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B10000000000000000000003 /* PlannerCore */ = {isa = XCSwiftPackageProductDependency; productName = PlannerCore; };
+		B10000000000000000000004 /* PlannerStore */ = {isa = XCSwiftPackageProductDependency; productName = PlannerStore; };
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000000000000000000009 /* Project object */;
 }

@@ -1,9 +1,10 @@
+import PlannerStore
 import SwiftData
 import SwiftUI
 import UIKit
 
-/// Milestone 0: proves that installing, saving and reminders work on a real phone.
-struct InstallProofView: View {
+/// For now, the install test from milestone 0. It stays until the 7-day test is finished.
+struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \ProofNote.savedAt, order: .reverse) private var notes: [ProofNote]
@@ -22,7 +23,7 @@ struct InstallProofView: View {
                 expirySection
                 detailsSection
             }
-            .navigationTitle("Install proof")
+            .navigationTitle("Settings")
             .alert("Life-Maxxing", isPresented: showingMessage) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -49,7 +50,7 @@ struct InstallProofView: View {
                 }
             }
         } header: {
-            Text("1. Saved data")
+            Text("Install test 1: saved data")
         } footer: {
             Text("Save a note, then install this app again over itself. The note should still be here.")
         }
@@ -69,7 +70,7 @@ struct InstallProofView: View {
                 Text("Scheduled. Close the app and lock your phone.")
             }
         } header: {
-            Text("2. Reminder")
+            Text("Install test 2: reminder")
         }
     }
 
@@ -94,7 +95,7 @@ struct InstallProofView: View {
                 Text("No signature found in this build.")
             }
         } header: {
-            Text("3. After 7 days")
+            Text("Install test 3: after 7 days")
         }
     }
 

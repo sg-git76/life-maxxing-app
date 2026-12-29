@@ -4,6 +4,10 @@ public enum Weekday: Int, CaseIterable, Codable, Sendable {
     case sunday, monday, tuesday, wednesday, thursday, friday, saturday
 
     public var isWeekend: Bool { self == .saturday || self == .sunday }
+
+    public func adding(_ days: Int) -> Weekday {
+        Weekday(rawValue: ((rawValue + days) % 7 + 7) % 7)!
+    }
 }
 
 /// A calendar date with no time or time zone, so clock changes cannot shift it.
@@ -45,6 +49,10 @@ public struct Day: Hashable, Comparable, Sendable {
 
     public func adding(_ days: Int) -> Day {
         Day(number: number + days)
+    }
+
+    public func startOfWeek(firstWeekday: Weekday) -> Day {
+        adding(-((weekday.rawValue - firstWeekday.rawValue + 7) % 7))
     }
 
     public static func < (lhs: Day, rhs: Day) -> Bool {
@@ -113,6 +121,12 @@ public struct LocalClock: Sendable {
         return calendar.date(from: DateComponents(
             year: year, month: month, day: dayOfMonth, hour: minute / 60, minute: minute % 60
         ))!
+    }
+
+    /// Minutes after midnight on the wall clock.
+    public func minute(of date: Date) -> Int {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return parts.hour! * 60 + parts.minute!
     }
 
     func adding(_ component: Calendar.Component, _ value: Int, to date: Date) -> Date {

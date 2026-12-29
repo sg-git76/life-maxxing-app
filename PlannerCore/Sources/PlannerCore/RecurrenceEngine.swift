@@ -35,4 +35,9 @@ public enum RecurrenceEngine {
     public static func days(for recurrence: Recurrence, from start: Day, count: Int) -> [Day] {
         (0..<max(0, count)).map(start.adding).filter { occurs(recurrence, on: $0) }
     }
+
+    /// Every repeat rule comes round within a week, so seven days are enough to look.
+    public static func firstDay(for recurrence: Recurrence, onOrAfter day: Day) -> Day? {
+        days(for: recurrence, from: max(day, recurrence.firstDay), count: 7).first
+    }
 }

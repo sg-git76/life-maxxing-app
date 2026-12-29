@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+import PlannerCore
+import PlannerStore
+
+/// Holds the planner for the screens and saves every change.
+@MainActor
+@Observable
+final class PlannerModel {
+    struct Toast: Identifiable {
+        let id = UUID()
+        let text: String
+        let previous: PlannerState
+    }
+
+    private(set) var state: PlannerState
+    private(set) var now: Date
+    private(set) var toast: Toast?
+    var errorMessage: String?
+
+    private let repository: PlannerRepository
+    private let fixedNow: Date?
+
+    init(repository: PlannerRepository, fixedNow: Date? = nil) throws {
+        self.repository = repository
+        self.fixedNow = fixedNow
+        now = fixedNow ?? Date()
+        state = try repository.load()
+    }
+
+    /// Made fresh each time, so it follows the phone to a new time zone.
+    var clock: LocalClock { LocalClock(timeZone: .current) }
+    var today: Day { clock.day(of: now) }
+
+    func updateNow() {
+        if fixedNow == nil { now = Date() }
+    }
+
+    @discardableResult
+    func add(_ task: PlannedTask) -> Bool {
+        commit("Task added") { $0.add(task) }
+    }
+
+    @discardableResult
+    func edit(_ task: PlannedTask, on day: Day, scope: EditScope) -> Bool {
+        commit("Task updated") { $0.edit(task, on: day, scope: scope) }
+    }
+
+    @discardableResult
+    func delete(_ occurrence: PlannedOccurrence, scope: EditScope) -> Bool {
+        commit("Task deleted") { $0.delete(occurrence.task.id, on: occurrence.day, scope: scope) }
+    }
+
+    func toggleDone(_ occurrence: PlannedOccurrence) {
+        commit(nil) { $0.setDone(!occurrence.isDone, for: occurrence.id) }
+    }
+
+    func undo() {
+        guard let previous = toast?.previous else { return }
+        commit(nil) { $0 = previous }
+    }
+
+    func dismissToast(_ id: Toast.ID) {
+        if toast?.id == id { toast = nil }
+    }
+
+    /// The screens only change once the save has worked.
+    @discardableResult
+    private func commit(_ message: String?, _ change: (inout PlannerState) -> Void) -> Bool {
+        let old = state
+        var new = old
+        change(&new)
+        let changes = PlannerChanges(from: old, to: new)
+        guard !changes.isEmpty else { return true }
+        do {
+            try repository.apply(changes)
+        } catch {
+            errorMessage = "Nothing was changed. \(error.localizedDescription)"
+            return false
+        }
+        state = new
+        // Undo returns to the state before the latest change, so an older offer must go.
+        toast = message.map { Toast(text: $0, previous: old) }
+        return true
+    }
+}

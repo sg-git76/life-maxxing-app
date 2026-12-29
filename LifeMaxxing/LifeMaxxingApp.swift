@@ -1,3 +1,4 @@
+import PlannerStore
 import SwiftData
 import SwiftUI
 import UserNotifications
@@ -5,24 +6,26 @@ import UserNotifications
 @main
 struct LifeMaxxingApp: App {
     private static let notificationDelegate = NotificationDelegate()
-    private let store: Result<ModelContainer, Error>
+
+    private struct Loaded {
+        let container: ModelContainer
+        let model: PlannerModel
+    }
+
+    @State private var loaded: Result<Loaded, Error>
 
     init() {
         UNUserNotificationCenter.current().delegate = Self.notificationDelegate
-        store = Result {
-            try ModelContainer(
-                for: Schema(versionedSchema: SchemaV1.self),
-                migrationPlan: AppMigrationPlan.self
-            )
-        }
+        _loaded = State(initialValue: Result { try Self.load() })
     }
 
     var body: some Scene {
         WindowGroup {
-            switch store {
-            case .success(let container):
-                InstallProofView()
-                    .modelContainer(container)
+            switch loaded {
+            case .success(let loaded):
+                RootView()
+                    .environment(loaded.model)
+                    .modelContainer(loaded.container)
             case .failure(let error):
                 // Never delete the store here: it may still be recoverable.
                 ContentUnavailableView(
@@ -31,6 +34,28 @@ struct LifeMaxxingApp: App {
                     description: Text("Nothing was deleted. Do not remove the app.\n\n\(String(describing: error))")
                 )
             }
+        }
+    }
+
+    private static func load() throws -> Loaded {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-sampleData") {
+            let container = try PlannerContainer.open(inMemory: true)
+            return Loaded(container: container, model: try SampleData.model(container: container))
+        }
+        #endif
+        let container = try PlannerContainer.open()
+        return Loaded(container: container, model: try PlannerModel(repository: PlannerRepository(container: container)))
+    }
+}
+
+struct RootView: View {
+    var body: some View {
+        TabView {
+            CalendarScreen()
+                .tabItem { Label("Calendar", systemImage: "calendar") }
+            SettingsView()
+                .tabItem { Label("Settings", systemImage: "gearshape") }
         }
     }
 }
