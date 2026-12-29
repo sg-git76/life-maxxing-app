@@ -66,6 +66,12 @@ public struct PlannedReminder: Equatable, Sendable {
     /// The task or goal title. Empty for upkeep reminders.
     public let title: String
 
+    public init(kind: Kind, fireDate: Date, title: String) {
+        self.kind = kind
+        self.fireDate = fireDate
+        self.title = title
+    }
+
     /// Stable, so planning again replaces a request instead of adding another.
     public var identifier: String {
         switch kind {
