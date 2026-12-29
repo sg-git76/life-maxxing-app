@@ -33,8 +33,6 @@ struct CalendarScreen: View {
             strip
             Divider()
             content
-                .gesture(SidewaysSwipe(direction: .left) { move(1) })
-                .gesture(SidewaysSwipe(direction: .right) { move(-1) })
         }
         .overlay(alignment: .bottom) { ToastView() }
         .sheet(item: $editor) { target in
@@ -102,42 +100,58 @@ struct CalendarScreen: View {
             : model.clock.text(day, .dateTime.month(.wide).year())
     }
 
-    @ViewBuilder private var strip: some View {
-        switch mode {
-        case .day:
+    // Day and Week both stay ready, so switching only fades between them.
+
+    private var strip: some View {
+        ZStack {
             CalendarStrip(selection: day, step: 1, itemWidth: 56, onSelect: show) { item, isSelected in
                 DayStripItem(day: item, isToday: item == model.today, isSelected: isSelected)
             }
-        case .week:
+            .modifier(Shown(isShown: mode == .day))
             CalendarStrip(selection: weekStart, step: 7, itemWidth: 148, onSelect: showWeek) { start, isSelected in
                 WeekStripItem(
                     start: start, isThisWeek: start == model.today.startOfWeek(firstWeekday: .first),
                     isSelected: isSelected
                 )
             }
+            .modifier(Shown(isShown: mode == .week))
         }
     }
 
-    @ViewBuilder private var content: some View {
-        switch mode {
-        case .day:
+    private var content: some View {
+        ZStack {
             DayGrid(
                 day: day,
+                firstHour: max(0, model.clock.minute(of: model.now) / 60 - 1),
                 onOpen: { editor = .existing($0) },
-                onCreate: { editor = .new(day: day, startMinute: $0) },
-                onDrop: drop
+                onCreate: { editor = .new(day: $0, startMinute: $1) },
+                onDrop: drop,
+                onShowDay: show
             )
-        case .week:
-            WeekList(
-                days: (0..<7).map(weekStart.adding),
-                onOpen: { editor = .existing($0) },
-                onCreate: { editor = .new(day: $0, startMinute: 540) },
-                onShowDay: {
-                    show($0)
-                    mode = .day
-                },
-                onDrop: drop
-            )
+            .modifier(Shown(isShown: mode == .day))
+            GeometryReader { geometry in
+                // The width can be 0 for a moment while the screen is first laid out.
+                let width = max(1, geometry.size.width)
+                SnapScroller(
+                    selection: weekStart, step: 7, itemWidth: width, viewportWidth: width,
+                    behavior: .pages, onSelect: showWeek
+                ) { start, _ in
+                    WeekList(
+                        days: (0..<7).map(start.adding),
+                        onOpen: { editor = .existing($0) },
+                        onCreate: { editor = .new(day: $0, startMinute: 540) },
+                        onShowDay: {
+                            show($0)
+                            mode = .day
+                        },
+                        onDrop: drop
+                    )
+                    .frame(height: geometry.size.height)
+                }
+                // Positions depend on the width.
+                .id(width)
+            }
+            .modifier(Shown(isShown: mode == .week))
         }
     }
 
@@ -170,6 +184,19 @@ struct CalendarScreen: View {
         } else {
             model.edit(task, on: occurrence.day, scope: .all)
         }
+    }
+}
+
+/// Fades a view out and makes it untouchable, without throwing it away.
+private struct Shown: ViewModifier {
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .animation(.easeInOut(duration: 0.2), value: isShown)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
     }
 }
 

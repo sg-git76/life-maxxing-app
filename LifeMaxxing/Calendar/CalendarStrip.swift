@@ -12,74 +12,30 @@ struct CalendarStrip<Item: View>: View {
     let onSelect: (Day) -> Void
     @ViewBuilder let item: (Day, Bool) -> Item
 
-    /// Items are numbered from here, so they keep their place while the selection changes.
-    @State private var origin: Day
-    @State private var centered: Int?
-    @State private var isSwiping = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(
-        selection: Day, step: Int, itemWidth: CGFloat, onSelect: @escaping (Day) -> Void,
-        @ViewBuilder item: @escaping (Day, Bool) -> Item
-    ) {
-        self.selection = selection
-        self.step = step
-        self.itemWidth = itemWidth
-        self.onSelect = onSelect
-        self.item = item
-        _origin = State(initialValue: selection)
-        _centered = State(initialValue: 0)
-    }
-
     var body: some View {
         GeometryReader { geometry in
             let middle = geometry.size.width / 2
             let itemWidth = self.itemWidth
-            // Twenty years each way.
-            let reach = 7_300 / step
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(-reach..<reach, id: \.self) { index in
-                        let day = origin.adding(index * step)
-                        Button { onSelect(day) } label: {
-                            item(day, index == centered)
-                                .frame(width: itemWidth, height: Self.height)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(index == centered ? .isSelected : [])
-                        .visualEffect { content, proxy in
-                            let x = proxy.frame(in: .named("calendar.strip")).midX
-                            let distance = min(abs(x - middle) / itemWidth, 1)
-                            return content.scaleEffect(1 - 0.24 * distance)
-                        }
-                    }
+            SnapScroller(
+                selection: selection, step: step, itemWidth: itemWidth, viewportWidth: geometry.size.width,
+                behavior: .strip, onSelect: onSelect
+            ) { day, isSelected in
+                Button { onSelect(day) } label: {
+                    item(day, isSelected)
+                        .frame(width: itemWidth, height: Self.height)
+                        .contentShape(Rectangle())
                 }
-                .scrollTargetLayout()
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .visualEffect { content, proxy in
+                    let x = proxy.frame(in: .named("calendar.strip")).midX
+                    let distance = min(abs(x - middle) / itemWidth, 1)
+                    return content.scaleEffect(1 - 0.24 * distance)
+                }
             }
             .coordinateSpace(.named("calendar.strip"))
-            .contentMargins(.horizontal, max(0, middle - itemWidth / 2), for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $centered, anchor: .center)
-            .scrollIndicators(.hidden)
-            .onScrollPhaseChange { _, phase in
-                if phase == .interacting { isSwiping = true }
-                // The calendar below changes once, when the strip comes to rest.
-                if phase == .idle, isSwiping {
-                    isSwiping = false
-                    if let centered { onSelect(origin.adding(centered * step)) }
-                }
-            }
         }
         .frame(height: Self.height)
-        .onChange(of: selection) { _, new in
-            let index = (new.number - origin.number) / step
-            guard index != centered else { return }
-            isSwiping = false
-            let isNear = abs(index - (centered ?? index)) <= 30
-            withAnimation(isNear && !reduceMotion ? .snappy : nil) { centered = index }
-        }
-        .sensoryFeedback(.selection, trigger: centered) { _, _ in isSwiping }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
@@ -102,6 +58,7 @@ struct DayStripItem: View {
                 .frame(width: 42, height: 42)
                 .background(Circle().fill(isSelected ? Color.primary : Color.clear))
         }
+        .animation(.easeOut(duration: 0.15), value: isSelected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.clock.text(day, .dateTime.weekday(.wide).month(.wide).day()))
     }
@@ -134,6 +91,7 @@ struct WeekStripItem: View {
                 .fill(isSelected ? Color.primary : Color(.secondarySystemBackground))
         )
         .padding(.horizontal, 4)
+        .animation(.easeOut(duration: 0.15), value: isSelected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Week of \(model.clock.text(start, .dateTime.month(.wide).day()))")
     }
