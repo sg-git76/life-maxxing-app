@@ -41,6 +41,30 @@ public struct ProgressEntry: Identifiable, Hashable, Sendable {
     }
 }
 
+/// What you chose when the goal was behind, in your own words.
+public struct GoalDecision: Identifiable, Hashable, Sendable {
+    public let id: UUID
+    public let date: Date
+    public let choice: RescueChoice
+    public let note: String
+    public let oldTarget: Double
+    public let newTarget: Double
+    public let daysBehind: Double
+
+    public init(
+        id: UUID = UUID(), date: Date, choice: RescueChoice, note: String,
+        oldTarget: Double, newTarget: Double, daysBehind: Double
+    ) {
+        self.id = id
+        self.date = date
+        self.choice = choice
+        self.note = note
+        self.oldTarget = oldTarget
+        self.newTarget = newTarget
+        self.daysBehind = daysBehind
+    }
+}
+
 public struct Goal: Identifiable, Hashable, Sendable {
     public let id: UUID
     public var title: String
@@ -60,6 +84,8 @@ public struct Goal: Identifiable, Hashable, Sendable {
     public private(set) var entries: [ProgressEntry]
     /// Every "why" video, oldest first. The last one is current.
     public private(set) var whys: [MediaItem]
+    /// Oldest first.
+    public private(set) var decisions: [GoalDecision]
 
     /// A new goal, with its line starting now.
     public init(
@@ -71,7 +97,7 @@ public struct Goal: Identifiable, Hashable, Sendable {
             unit: unit.trimmingCharacters(in: .whitespacesAndNewlines), horizon: horizon,
             startDate: startDate, startValue: startValue, originalTarget: target, target: target,
             deadline: deadline, baselineDate: startDate, baselineValue: startValue,
-            state: .active, entries: [], whys: [why]
+            state: .active, entries: [], whys: [why], decisions: []
         )
     }
 
@@ -79,7 +105,7 @@ public struct Goal: Identifiable, Hashable, Sendable {
     public init(
         id: UUID, title: String, unit: String, horizon: GoalHorizon, startDate: Date, startValue: Double,
         originalTarget: Double, target: Double, deadline: Date, baselineDate: Date, baselineValue: Double,
-        state: GoalState, entries: [ProgressEntry], whys: [MediaItem]
+        state: GoalState, entries: [ProgressEntry], whys: [MediaItem], decisions: [GoalDecision]
     ) {
         self.id = id
         self.title = title
@@ -95,6 +121,7 @@ public struct Goal: Identifiable, Hashable, Sendable {
         self.state = state
         self.entries = entries.sorted { $0.date < $1.date }
         self.whys = whys.sorted { $0.addedAt < $1.addedAt }
+        self.decisions = decisions.sorted { $0.date < $1.date }
     }
 
     public var currentValue: Double { entries.last?.total ?? startValue }
@@ -127,6 +154,44 @@ public struct Goal: Identifiable, Hashable, Sendable {
 
     public mutating func addWhy(_ why: MediaItem) {
         whys.append(why)
+    }
+
+    public var rescueChoices: [RescueChoice] {
+        GoalRescue.choices(earlierRecommits: decisions.filter { $0.choice == .recommit }.count)
+    }
+
+    /// Applies the choice and keeps a record of it. `newTarget` is only for shrinking.
+    /// Returns false, changing nothing, when the new target is not allowed.
+    public mutating func decide(
+        _ choice: RescueChoice, note: String, newTarget: Double? = nil, at now: Date, clock: LocalClock
+    ) -> Bool {
+        let old = pace
+        var new: GoalPace
+        switch choice {
+        case .recommit:
+            new = GoalRescue.recommit(old, horizon: horizon, at: now, clock: clock)
+        case .shrink:
+            guard let newTarget, let smaller = GoalRescue.shrink(
+                old, to: newTarget, horizon: horizon, at: now, clock: clock
+            ) else { return false }
+            new = smaller
+        case .drop:
+            new = GoalRescue.drop(old)
+        }
+        if new.deadline != old.deadline {
+            // Like the first deadline, a new one includes its whole day.
+            new.deadline = clock.date(clock.day(of: new.deadline), minute: 1_439)
+        }
+        decisions.append(GoalDecision(
+            date: now, choice: choice, note: note, oldTarget: old.target, newTarget: new.target,
+            daysBehind: report(at: now).daysBehind
+        ))
+        target = new.target
+        deadline = new.deadline
+        baselineDate = new.baselineDate
+        baselineValue = new.baselineValue
+        state = new.state
+        return true
     }
 
     private mutating func settle() {

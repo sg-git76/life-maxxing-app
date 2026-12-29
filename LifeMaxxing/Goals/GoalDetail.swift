@@ -3,13 +3,14 @@ import SwiftUI
 
 struct GoalDetail: View {
     let id: Goal.ID
+    let onRescue: (Goal) -> Void
 
     @Environment(PlannerModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         if let goal = model.state.goals[id] {
-            GoalPage(goal: goal, onDelete: {
+            GoalPage(goal: goal, onRescue: { onRescue(goal) }, onDelete: {
                 if model.deleteGoal(id) { dismiss() }
             })
         } else {
@@ -26,6 +27,7 @@ private struct GoalPage: View {
     }
 
     let goal: Goal
+    let onRescue: () -> Void
     let onDelete: () -> Void
 
     @Environment(PlannerModel.self) private var model
@@ -40,6 +42,7 @@ private struct GoalPage: View {
         let report = goal.report(at: model.now)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if report.status.needsDecision { DecisionBanner(goal: goal, onTap: onRescue) }
                 if let why = goal.why {
                     ClipPlayer(url: MediaStore.url(for: why))
                         .frame(height: 320)
@@ -156,12 +159,14 @@ private struct GoalPage: View {
 private struct GoalHistory: View {
     private enum Event: Identifiable {
         case progress(ProgressEntry, change: Double)
+        case decision(GoalDecision)
         case why(MediaItem)
         case start(Date)
 
         var id: String {
             switch self {
             case .progress(let entry, _): return entry.id.uuidString
+            case .decision(let decision): return decision.id.uuidString
             case .why(let item): return item.id.uuidString
             case .start: return "start"
             }
@@ -170,6 +175,7 @@ private struct GoalHistory: View {
         var date: Date {
             switch self {
             case .progress(let entry, _): return entry.date
+            case .decision(let decision): return decision.date
             case .why(let item): return item.addedAt
             case .start(let date): return date
             }
@@ -196,7 +202,8 @@ private struct GoalHistory: View {
         totals.removeLast()
         let progress = zip(goal.entries, totals).map { Event.progress($0, change: $0.total - $1) }
         let whys = goal.whys.dropFirst().map(Event.why)
-        return (progress + whys).sorted { $0.date > $1.date } + [.start(goal.startDate)]
+        let decisions = goal.decisions.map(Event.decision)
+        return (progress + whys + decisions).sorted { $0.date > $1.date } + [.start(goal.startDate)]
     }
 
     @ViewBuilder private func row(_ event: Event) -> some View {
@@ -217,6 +224,8 @@ private struct GoalHistory: View {
                 }
                 .accessibilityLabel("More for \(goal.amount(entry.total))")
             }
+        case .decision(let decision):
+            row(title: title(of: decision), date: decision.date, note: decision.note, media: nil, label: "")
         case .why(let item):
             row(title: "Recorded a new why", date: item.addedAt, note: "", media: item, label: "Why video")
         case .start(let date):
@@ -224,6 +233,14 @@ private struct GoalHistory: View {
                 title: "Goal set: \(goal.amount(goal.originalTarget))", date: date, note: "",
                 media: goal.whys.first, label: "First why video"
             )
+        }
+    }
+
+    private func title(of decision: GoalDecision) -> String {
+        switch decision.choice {
+        case .recommit: return "Recommitted"
+        case .shrink: return "Shrank the goal: \(decision.oldTarget.goalText) to \(goal.amount(decision.newTarget))"
+        case .drop: return "Dropped the goal"
         }
     }
 

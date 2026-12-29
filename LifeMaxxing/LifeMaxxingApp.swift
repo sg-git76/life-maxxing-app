@@ -82,12 +82,16 @@ struct RootView: View {
             GoalsScreen()
                 .tabItem { Label("Goals", systemImage: "flag") }
                 .tag(Page.goals)
+                .badge(model.goalsNeedingDecision.count)
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(Page.settings)
         }
         .onChange(of: model.requestedDay, initial: true) { _, day in
             if day != nil { tab = .calendar }
+        }
+        .onChange(of: model.requestedGoal, initial: true) { _, goal in
+            if goal != nil { tab = .goals }
         }
         .task(id: scenePhase) {
             while !Task.isCancelled, scenePhase == .active {

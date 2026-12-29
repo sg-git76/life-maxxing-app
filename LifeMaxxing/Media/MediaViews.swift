@@ -6,6 +6,7 @@ import SwiftUI
 struct ClipPlayer: View {
     let url: URL
     var startsAtOnce = false
+    var onEnd: () -> Void = {}
 
     @State private var player: AVPlayer?
 
@@ -17,6 +18,9 @@ struct ClipPlayer: View {
                 let player = AVPlayer(url: url)
                 self.player = player
                 if startsAtOnce { player.play() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
+                if let item = player?.currentItem, note.object as? AVPlayerItem === item { onEnd() }
             }
             .onDisappear { player?.pause() }
     }

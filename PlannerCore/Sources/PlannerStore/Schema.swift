@@ -161,14 +161,48 @@ public enum SchemaV3: VersionedSchema {
     }
 }
 
+/// Adds what you decided when a goal was behind.
+public enum SchemaV4: VersionedSchema {
+    public static var versionIdentifier: Schema.Version { Schema.Version(4, 0, 0) }
+    public static var models: [any PersistentModel.Type] { SchemaV3.models + [DecisionRecord.self] }
+
+    @Model
+    final class DecisionRecord {
+        @Attribute(.unique) var decisionID: UUID
+        var goalID: UUID
+        var date: Date
+        /// recommit, shrink or drop
+        var choice: String
+        var note: String
+        var oldTarget: Double
+        var newTarget: Double
+        var daysBehind: Double
+
+        init(
+            decisionID: UUID, goalID: UUID, date: Date, choice: String, note: String,
+            oldTarget: Double, newTarget: Double, daysBehind: Double
+        ) {
+            self.decisionID = decisionID
+            self.goalID = goalID
+            self.date = date
+            self.choice = choice
+            self.note = note
+            self.oldTarget = oldTarget
+            self.newTarget = newTarget
+            self.daysBehind = daysBehind
+        }
+    }
+}
+
 public typealias ProofNote = SchemaV1.ProofNote
 
 enum MigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self] }
     static var stages: [MigrationStage] {
         [
             .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
             .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+            .lightweight(fromVersion: SchemaV3.self, toVersion: SchemaV4.self),
         ]
     }
 }
@@ -176,7 +210,7 @@ enum MigrationPlan: SchemaMigrationPlan {
 public enum PlannerContainer {
     /// Nil uses the app's normal place, the one milestone 0 used.
     public static func open(at url: URL? = nil, inMemory: Bool = false) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = Schema(versionedSchema: SchemaV4.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration(schema: schema, url: url)

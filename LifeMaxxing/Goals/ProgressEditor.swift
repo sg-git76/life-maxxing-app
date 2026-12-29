@@ -1,6 +1,5 @@
 import PlannerCore
 import SwiftUI
-import UIKit
 
 struct ProgressEditor: View {
     let goal: Goal
@@ -12,7 +11,7 @@ struct ProgressEditor: View {
     @State private var proof: PendingMedia?
     @State private var problem: String?
     @State private var isUsingCamera = false
-    @State private var isLoading = false
+    @State private var isAskingDiscard = false
     @FocusState private var isTotalFocused: Bool
 
     var body: some View {
@@ -44,25 +43,27 @@ struct ProgressEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        proof?.discard()
-                        dismiss()
+                        if hasTyped { isAskingDiscard = true } else { dismiss() }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(isLoading)
+                    Button("Save", action: save)
                 }
             }
         }
-        .interactiveDismissDisabled(!total.isEmpty || !note.isEmpty || proof != nil)
+        .interactiveDismissDisabled(hasTyped)
         .onAppear { isTotalFocused = true }
-        .fullScreenCover(isPresented: $isUsingCamera) {
-            ProofCamera { capture in
-                isUsingCamera = false
-                if let capture { use(capture) }
+        .camera(.proof, isRequested: $isUsingCamera, onPick: replace, onError: { problem = $0 })
+        .alert("Discard this progress?", isPresented: $isAskingDiscard) {
+            Button("Discard", role: .destructive) {
+                proof?.discard()
+                dismiss()
             }
-            .ignoresSafeArea()
+            Button("Keep editing", role: .cancel) {}
         }
     }
+
+    private var hasTyped: Bool { !total.isEmpty || !note.isEmpty || proof != nil }
 
     private var proofSection: some View {
         Section("Proof") {
@@ -76,41 +77,20 @@ struct ProgressEditor: View {
                 .frame(height: 240)
                 .listRowInsets(EdgeInsets())
             }
-            if ProofCamera.isAvailable {
-                Button("Take a photo or video", systemImage: "camera") {
-                    isTotalFocused = false
-                    isUsingCamera = true
-                }
+            Button("Take a photo or video", systemImage: "camera") {
+                isTotalFocused = false
+                isUsingCamera = true
             }
             LibraryPicker(
                 title: "Choose from Photos", filter: .any(of: [.images, .videos]),
                 onPick: replace, onError: { problem = $0 }
             )
-            if isLoading { ProgressView() }
             if proof != nil {
                 Button("Remove proof", role: .destructive) {
                     proof?.discard()
                     proof = nil
                 }
             }
-        }
-    }
-
-    private func use(_ capture: ProofCamera.Capture) {
-        isLoading = true
-        Task {
-            do {
-                switch capture {
-                case .photo(let image):
-                    guard let data = image.jpegData(compressionQuality: 0.95) else { throw MediaError.unreadable }
-                    replace(try await MediaStore.photo(from: data))
-                case .video(let url):
-                    replace(try await MediaStore.video(at: url))
-                }
-            } catch {
-                problem = error.localizedDescription
-            }
-            isLoading = false
         }
     }
 

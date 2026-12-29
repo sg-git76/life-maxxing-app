@@ -9,6 +9,8 @@ import UserNotifications
 @Observable
 final class ReminderScheduler {
     static let taskCategory = "task"
+    static let goalCategory = "goal"
+    static let whyAction = "why"
     static let doneAction = "done"
     static let snoozeAction = "snooze"
     private static let snoozeSeconds: TimeInterval = 600
@@ -32,6 +34,13 @@ final class ReminderScheduler {
                 actions: [
                     UNNotificationAction(identifier: Self.doneAction, title: "Done"),
                     UNNotificationAction(identifier: Self.snoozeAction, title: "Snooze 10 min"),
+                ],
+                intentIdentifiers: []
+            ),
+            UNNotificationCategory(
+                identifier: Self.goalCategory,
+                actions: [
+                    UNNotificationAction(identifier: Self.whyAction, title: "Watch my why", options: [.foreground]),
                 ],
                 intentIdentifiers: []
             ),
@@ -78,7 +87,9 @@ final class ReminderScheduler {
             },
             finishedOrSkipped: Set(state.marks.keys),
             snoozes: pending.compactMap { snooze(from: $0, state: state) },
-            goals: [],
+            goals: state.goals.values.filter { $0.state == .active }.map {
+                GoalReminderInput(id: $0.id, title: $0.title, pace: $0.pace)
+            },
             signatureEnds: SigningInfo.expirationDate(),
             now: Date(),
             clock: clock
@@ -87,8 +98,9 @@ final class ReminderScheduler {
 
         if authorization == .notDetermined {
             // Ask only once there is something to remind about, and only while the app is on screen.
-            let hasTaskReminder = state.tasks.values.contains { $0.leadMinutes != nil }
-            guard hasTaskReminder, UIApplication.shared.applicationState == .active else { return }
+            let hasReminder = state.tasks.values.contains { $0.leadMinutes != nil }
+                || state.goals.values.contains { $0.state == .active }
+            guard hasReminder, UIApplication.shared.applicationState == .active else { return }
             do {
                 _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
                 needsSync = true
@@ -120,9 +132,14 @@ final class ReminderScheduler {
         }
         errorMessage = failure
 
-        // A finished or moved task should not keep its old notification on screen.
+        // A finished or moved task, or a goal back on pace, should not keep its old notification on screen.
         let settled = await center.deliveredNotifications().filter { notification in
-            Self.occurrence(in: notification.request.content).map { state.marks[$0] != nil } ?? false
+            let content = notification.request.content
+            if let key = Self.occurrence(in: content) { return state.marks[key] != nil }
+            if let id = Self.goal(in: content) {
+                return state.goals[id]?.report(at: Date()).status.needsDecision != true
+            }
+            return false
         }
         center.removeDeliveredNotifications(withIdentifiers: settled.map(\.request.identifier))
     }
@@ -131,6 +148,10 @@ final class ReminderScheduler {
 
     func handle(_ response: UNNotificationResponse) async {
         let content = response.notification.request.content
+        if let id = Self.goal(in: content) {
+            if response.actionIdentifier != UNNotificationDismissActionIdentifier { model.requestedGoal = id }
+            return
+        }
         guard let key = Self.occurrence(in: content) else { return }
         switch response.actionIdentifier {
         case Self.doneAction:
@@ -151,6 +172,17 @@ final class ReminderScheduler {
         default:
             break
         }
+    }
+
+    /// Sends one goal alert soon, to try it without waiting for the evening.
+    func sendTestAlert(for goal: Goal, after seconds: TimeInterval) async throws {
+        let reminder = PlannedReminder(
+            kind: .goal(goal.id), fireDate: Date().addingTimeInterval(seconds), title: goal.title
+        )
+        let request = self.request(for: reminder, state: model.state, clock: model.clock)
+        try await center.add(UNNotificationRequest(
+            identifier: "proof.goal", content: request.content, trigger: request.trigger
+        ))
     }
 
     // MARK: Requests
@@ -177,8 +209,11 @@ final class ReminderScheduler {
             content.categoryIdentifier = Self.taskCategory
             info["task"] = key.taskID.uuidString
             info["day"] = key.day.key
-        case .goal:
-            content.body = "This goal is falling behind."
+        case .goal(let id):
+            content.title = "\(reminder.title) needs a decision"
+            content.body = "It is behind pace. You left yourself a message for this moment."
+            content.categoryIdentifier = Self.goalCategory
+            info["goal"] = id.uuidString
         case .signatureEnding:
             content.title = "Re-sign Life-Maxxing by tomorrow"
             content.body = "Install it again over itself with Sideloadly. Do not delete the app."
@@ -204,6 +239,10 @@ final class ReminderScheduler {
     private static func isSame(_ old: UNNotificationRequest, _ new: UNNotificationRequest) -> Bool {
         old.content.title == new.content.title && old.content.body == new.content.body
             && old.content.userInfo["fire"] as? Double == new.content.userInfo["fire"] as? Double
+    }
+
+    private static func goal(in content: UNNotificationContent) -> Goal.ID? {
+        (content.userInfo["goal"] as? String).flatMap(UUID.init(uuidString:))
     }
 
     private static func occurrence(in content: UNNotificationContent) -> OccurrenceKey? {

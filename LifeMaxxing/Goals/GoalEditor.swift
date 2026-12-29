@@ -37,7 +37,7 @@ struct GoalEditor: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {
-                            if clip == nil { dismiss() } else { isAskingDiscard = true }
+                            if hasTyped { isAskingDiscard = true } else { dismiss() }
                         }
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -52,8 +52,8 @@ struct GoalEditor: View {
                 }
                 .navigationDestination(isPresented: $isOnWhy) { why }
         }
-        .interactiveDismissDisabled(!title.isEmpty || !target.isEmpty || clip != nil)
-        .confirmationDialog("Discard this goal and its video?", isPresented: $isAskingDiscard, titleVisibility: .visible) {
+        .interactiveDismissDisabled(hasTyped)
+        .alert("Discard this goal?", isPresented: $isAskingDiscard) {
             Button("Discard", role: .destructive) {
                 clip?.discard()
                 dismiss()
@@ -111,17 +111,18 @@ struct GoalEditor: View {
     }
 
     private var why: some View {
-        Form {
-            WhyPicker(clip: $clip)
-            if let problem { Text(problem).foregroundStyle(.red) }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save).disabled(clip == nil)
+        WhyForm(clip: $clip, saveProblem: problem)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save).disabled(clip == nil)
+                }
             }
-        }
+    }
+
+    private var hasTyped: Bool {
+        !title.isEmpty || !target.isEmpty || !unit.isEmpty || start != "0" || chosenDeadline != nil || clip != nil
     }
 
     private var deadline: Day {

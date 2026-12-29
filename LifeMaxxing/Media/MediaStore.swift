@@ -51,6 +51,10 @@ enum MediaStore {
         )
     }
 
+    static func duplicate(_ item: MediaItem, at date: Date) throws -> MediaItem {
+        try keep(PendingMedia(url: url(for: item), kind: item.kind, seconds: item.seconds), at: date)
+    }
+
     static func delete(_ items: some Sequence<MediaItem>) {
         for item in items { try? FileManager.default.removeItem(at: url(for: item)) }
     }

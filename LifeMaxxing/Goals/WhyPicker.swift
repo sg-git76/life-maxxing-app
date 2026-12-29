@@ -1,44 +1,37 @@
 import PlannerCore
 import SwiftUI
 
-/// Form rows to record a "why" video or choose one from Photos.
-struct WhyPicker: View {
+/// A form to record a "why" video or choose one from Photos.
+struct WhyForm: View {
     @Binding var clip: PendingMedia?
+    let saveProblem: String?
 
     @State private var isRecording = false
     @State private var problem: String?
 
     var body: some View {
-        Section {
-            if let clip {
-                ClipPlayer(url: clip.url)
-                    .frame(height: 360)
-                    .listRowInsets(EdgeInsets())
-            }
-            Button(clip == nil ? "Record now" : "Record again", systemImage: "video") {
-                problem = nil
-                isRecording = true
-            }
-            LibraryPicker(title: "Choose a video", filter: .videos, onPick: replace, onError: { problem = $0 })
-        } header: {
-            Text("Why does this matter?")
-        } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Talk to the version of you who wants to quit. What changes if you do this? Recordings can be up to 90 seconds.")
-                if let problem { Text(problem).foregroundStyle(.red) }
-            }
-        }
-        .fullScreenCover(isPresented: $isRecording) {
-            WhyRecorder { url in
-                Task {
-                    do {
-                        replace(try await MediaStore.video(at: url))
-                    } catch {
-                        problem = error.localizedDescription
-                    }
+        Form {
+            Section {
+                if let clip {
+                    ClipPlayer(url: clip.url)
+                        .frame(height: 360)
+                        .listRowInsets(EdgeInsets())
+                }
+                Button(clip == nil ? "Record now" : "Record again", systemImage: "video") {
+                    problem = nil
+                    isRecording = true
+                }
+                LibraryPicker(title: "Choose a video", filter: .videos, onPick: replace, onError: { problem = $0 })
+            } header: {
+                Text("Why does this matter?")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Talk to the version of you who wants to quit. What changes if you do this? Recordings can be up to 90 seconds.")
+                    if let problem = problem ?? saveProblem { Text(problem).foregroundStyle(.red) }
                 }
             }
         }
+        .camera(.why, isRequested: $isRecording, onPick: replace, onError: { problem = $0 })
     }
 
     private func replace(_ new: PendingMedia) {
@@ -56,28 +49,32 @@ struct NewWhySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var clip: PendingMedia?
     @State private var problem: String?
+    @State private var isAskingDiscard = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                WhyPicker(clip: $clip)
-                if let problem { Text(problem).foregroundStyle(.red) }
-            }
-            .navigationTitle("New why")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        clip?.discard()
-                        dismiss()
+            WhyForm(clip: $clip, saveProblem: problem)
+                .navigationTitle("New why")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            if clip == nil { dismiss() } else { isAskingDiscard = true }
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save", action: save).disabled(clip == nil)
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(clip == nil)
-                }
-            }
         }
         .interactiveDismissDisabled(clip != nil)
+        .alert("Discard this video?", isPresented: $isAskingDiscard) {
+            Button("Discard", role: .destructive) {
+                clip?.discard()
+                dismiss()
+            }
+            Button("Keep editing", role: .cancel) {}
+        }
     }
 
     private func save() {

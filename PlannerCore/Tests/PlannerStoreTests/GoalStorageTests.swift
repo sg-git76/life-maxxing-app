@@ -33,6 +33,21 @@ final class GoalStorageTests: XCTestCase {
         XCTAssertEqual(goal.currentValue, 20)
     }
 
+    func testDecisionsChangeTheGoalAndAreKept() {
+        let clock = LocalClock(timeZone: .gmt)
+        var goal = makeGoal()
+        let late = start.addingTimeInterval(40 * 86_400)
+        XCTAssertEqual(goal.report(at: late).status, .overdue)
+        XCTAssertFalse(goal.decide(.shrink, note: "", newTarget: 70, at: late, clock: clock))
+        XCTAssertTrue(goal.decisions.isEmpty)
+        XCTAssertTrue(goal.decide(.recommit, note: "Mornings", at: late, clock: clock))
+        XCTAssertEqual(goal.report(at: late).status, .onTrack)
+        XCTAssertEqual(clock.minute(of: goal.deadline), 1_439)
+        XCTAssertTrue(goal.decide(.drop, note: "Not now", at: late, clock: clock))
+        XCTAssertEqual(goal.state, .dropped)
+        XCTAssertEqual(goal.decisions.map(\.choice), [.recommit, .drop])
+    }
+
     func testGoalsComeBackAndUndoRestoresADeletedOne() throws {
         let container = try PlannerContainer.open(inMemory: true)
         let repository = PlannerRepository(container: container)
@@ -40,6 +55,10 @@ final class GoalStorageTests: XCTestCase {
         goal.log(ProgressEntry(date: start.addingTimeInterval(60), total: 20, note: "Slow", proof: media(.photo)))
         goal.log(ProgressEntry(date: start.addingTimeInterval(120), total: 25))
         goal.addWhy(media(.video))
+        XCTAssertTrue(goal.decide(
+            .shrink, note: "Knee", newTarget: 40, at: start.addingTimeInterval(20 * 86_400),
+            clock: LocalClock(timeZone: .gmt)
+        ))
         let full = PlannerState(goals: [goal])
         try repository.apply(PlannerChanges(from: PlannerState(), to: full))
         XCTAssertEqual(try PlannerRepository(container: container).load().media, full.media)

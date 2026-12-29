@@ -24,6 +24,7 @@ struct SettingsView: View {
                 noteSection
                 reminderSection
                 expirySection
+                FallingBehindTestSection()
                 detailsSection
             }
             .navigationTitle("Settings")
@@ -148,6 +149,62 @@ struct SettingsView: View {
 
     private func refresh() async {
         pending = await TestReminders.pendingIDs()
+    }
+}
+
+/// Lets you try the alert and the three choices without waiting days for a goal to slip.
+private struct FallingBehindTestSection: View {
+    @Environment(PlannerModel.self) private var model
+    @Environment(ReminderScheduler.self) private var scheduler
+    @State private var message: String?
+
+    /// The newest goal with a video lends it to the test goal.
+    private var source: Goal? {
+        model.state.goals.values.filter { $0.why != nil }.max { $0.startDate < $1.startDate }
+    }
+
+    var body: some View {
+        Section {
+            Button("Add a test goal that is behind", action: addGoal).disabled(source == nil)
+            if let message { Text(message) }
+        } header: {
+            Text("Test: falling behind")
+        } footer: {
+            Text(source == nil
+                ? "Set a goal with a why video first. The test goal uses a copy of that video."
+                : "Its alert arrives after 1 minute. Delete the test goal when you are done.")
+        }
+    }
+
+    private func addGoal() {
+        guard let why = source?.why else { return }
+        model.updateNow()
+        let day: TimeInterval = 86_400
+        let start = model.now.addingTimeInterval(-18 * day)
+        do {
+            let copy = try MediaStore.duplicate(why, at: start)
+            var goal = Goal(
+                title: "Test: run 60 km", unit: "km", horizon: .month, startValue: 0, target: 60,
+                startDate: start, deadline: start.addingTimeInterval(30 * day), why: copy
+            )
+            goal.log(ProgressEntry(date: start.addingTimeInterval(6 * day), total: 22, note: "Test entry"))
+            guard model.saveGoal(goal, message: "Test goal added") else {
+                MediaStore.delete([copy])
+                message = model.errorMessage
+                model.errorMessage = nil
+                return
+            }
+            message = "Added to Goals. Lock your phone and wait for the alert."
+            Task {
+                do {
+                    try await scheduler.sendTestAlert(for: goal, after: 60)
+                } catch {
+                    message = "The goal was added, but its alert was not scheduled. \(error.localizedDescription)"
+                }
+            }
+        } catch {
+            message = error.localizedDescription
+        }
     }
 }
 

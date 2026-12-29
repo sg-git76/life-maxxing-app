@@ -19,6 +19,8 @@ final class PlannerModel {
     var errorMessage: String?
     /// Set when a reminder is tapped. The calendar shows that day and clears it.
     var requestedDay: Day?
+    /// Set when a goal alert is tapped. The Goals tab opens that goal and clears it.
+    var requestedGoal: Goal.ID?
     /// Called after every change. Does nothing for sample data.
     @ObservationIgnored var refreshReminders: () -> Void = {}
 
@@ -88,6 +90,11 @@ final class PlannerModel {
         } catch {
             return error.localizedDescription
         }
+    }
+
+    /// Behind or past their deadline, the most urgent first.
+    var goalsNeedingDecision: [Goal] {
+        state.goals.values.filter { $0.report(at: now).status.needsDecision }.sorted { $0.deadline < $1.deadline }
     }
 
     @discardableResult

@@ -75,6 +75,7 @@ public final class PlannerRepository {
         )
         let whys = Dictionary(grouping: media.filter { $0.entryID == nil }, by: \.goalID)
         let entries = Dictionary(grouping: try context.fetch(FetchDescriptor<SchemaV3.ProgressRecord>()), by: \.goalID)
+        let decisions = Dictionary(grouping: try context.fetch(FetchDescriptor<SchemaV4.DecisionRecord>()), by: \.goalID)
 
         return try context.fetch(FetchDescriptor<SchemaV3.GoalRecord>()).map { record in
             guard let horizon = GoalHorizon(rawValue: record.horizon),
@@ -89,12 +90,13 @@ public final class PlannerRepository {
                 entries: (entries[record.goalID] ?? []).map {
                     ProgressEntry(id: $0.entryID, date: $0.date, total: $0.total, note: $0.note, proof: proofs[$0.entryID])
                 },
-                whys: try (whys[record.goalID] ?? []).map { try $0.value() }
+                whys: try (whys[record.goalID] ?? []).map { try $0.value() },
+                decisions: try (decisions[record.goalID] ?? []).map { try $0.value() }
             )
         }
     }
 
-    /// Entries and media never change once saved, so only new and removed ones are written.
+    /// Entries, decisions and media never change once saved, so only new and removed ones are written.
     private func save(_ goal: Goal) throws {
         let record: SchemaV3.GoalRecord
         if let existing = try goalRecord(goal.id) {
@@ -112,6 +114,18 @@ public final class PlannerRepository {
         for entry in goal.entries where !oldEntryIDs.contains(entry.id) {
             context.insert(SchemaV3.ProgressRecord(
                 entryID: entry.id, goalID: goal.id, date: entry.date, total: entry.total, note: entry.note
+            ))
+        }
+
+        let oldDecisions = try decisionRecords(of: goal.id)
+        let decisionIDs = Set(goal.decisions.map(\.id))
+        for old in oldDecisions where !decisionIDs.contains(old.decisionID) { context.delete(old) }
+        let oldDecisionIDs = Set(oldDecisions.map(\.decisionID))
+        for decision in goal.decisions where !oldDecisionIDs.contains(decision.id) {
+            context.insert(SchemaV4.DecisionRecord(
+                decisionID: decision.id, goalID: goal.id, date: decision.date, choice: decision.choice.rawValue,
+                note: decision.note, oldTarget: decision.oldTarget, newTarget: decision.newTarget,
+                daysBehind: decision.daysBehind
             ))
         }
 
@@ -136,6 +150,7 @@ public final class PlannerRepository {
         if let record = try goalRecord(id) { context.delete(record) }
         for entry in try entryRecords(of: id) { context.delete(entry) }
         for media in try mediaRecords(of: id) { context.delete(media) }
+        for decision in try decisionRecords(of: id) { context.delete(decision) }
     }
 
     private func goalRecord(_ id: UUID) throws -> SchemaV3.GoalRecord? {
@@ -148,6 +163,10 @@ public final class PlannerRepository {
 
     private func mediaRecords(of id: UUID) throws -> [SchemaV3.MediaRecord] {
         try context.fetch(FetchDescriptor<SchemaV3.MediaRecord>(predicate: #Predicate { $0.goalID == id }))
+    }
+
+    private func decisionRecords(of id: UUID) throws -> [SchemaV4.DecisionRecord] {
+        try context.fetch(FetchDescriptor<SchemaV4.DecisionRecord>(predicate: #Predicate { $0.goalID == id }))
     }
 
     // MARK: Tasks
@@ -182,6 +201,18 @@ private extension SchemaV3.GoalRecord {
         baselineDate = goal.baselineDate
         baselineValue = goal.baselineValue
         state = goal.state.rawValue
+    }
+}
+
+private extension SchemaV4.DecisionRecord {
+    func value() throws -> GoalDecision {
+        guard let choice = RescueChoice(rawValue: self.choice) else {
+            throw PlannerStoreError.unreadable("A decision to \(self.choice)")
+        }
+        return GoalDecision(
+            id: decisionID, date: date, choice: choice, note: note,
+            oldTarget: oldTarget, newTarget: newTarget, daysBehind: daysBehind
+        )
     }
 }
 

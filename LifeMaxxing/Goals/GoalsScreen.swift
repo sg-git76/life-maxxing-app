@@ -6,6 +6,7 @@ struct GoalsScreen: View {
     @State private var horizon = GoalHorizon.month
     @State private var path: [Goal.ID] = []
     @State private var isAdding = false
+    @State private var rescuing: Goal?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -13,6 +14,9 @@ struct GoalsScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     SlidingToggle(options: GoalHorizon.inDisplayOrder, selection: $horizon) { $0.label }
                         .padding(.bottom, 4)
+                    ForEach(model.goalsNeedingDecision) { goal in
+                        DecisionBanner(goal: goal) { rescuing = goal }
+                    }
                     cards
                 }
                 .padding(16)
@@ -23,7 +27,7 @@ struct GoalsScreen: View {
                     Button("New goal", systemImage: "plus") { isAdding = true }
                 }
             }
-            .navigationDestination(for: Goal.ID.self) { GoalDetail(id: $0) }
+            .navigationDestination(for: Goal.ID.self) { GoalDetail(id: $0) { rescuing = $0 } }
         }
         .overlay(alignment: .bottom) { ToastView() }
         .sheet(isPresented: $isAdding) {
@@ -32,6 +36,20 @@ struct GoalsScreen: View {
                 path = [goal.id]
             }
         }
+        .fullScreenCover(item: $rescuing) { RescueScreen(goal: $0) }
+        .onChange(of: model.requestedGoal, initial: true) { openRequestedGoal() }
+        // A tapped alert waits while a new goal is being typed.
+        .onChange(of: isAdding) { openRequestedGoal() }
+    }
+
+    private func openRequestedGoal() {
+        guard !isAdding, let id = model.requestedGoal else { return }
+        model.requestedGoal = nil
+        guard let goal = model.state.goals[id] else { return }
+        model.updateNow()
+        horizon = goal.horizon
+        path = [id]
+        if goal.report(at: model.now).status.needsDecision { rescuing = goal }
     }
 
     @ViewBuilder private var cards: some View {
