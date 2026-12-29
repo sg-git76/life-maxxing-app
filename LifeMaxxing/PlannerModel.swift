@@ -17,6 +17,10 @@ final class PlannerModel {
     private(set) var now: Date
     private(set) var toast: Toast?
     var errorMessage: String?
+    /// Set when a reminder is tapped. The calendar shows that day and clears it.
+    var requestedDay: Day?
+    /// Called after every change. Does nothing for sample data.
+    @ObservationIgnored var refreshReminders: () -> Void = {}
 
     private let repository: PlannerRepository
     private let fixedNow: Date?
@@ -55,6 +59,13 @@ final class PlannerModel {
         commit(nil) { $0.setDone(!occurrence.isDone, for: occurrence.id) }
     }
 
+    /// Does nothing if the task has been finished, moved or deleted since.
+    func markDone(_ key: OccurrenceKey) {
+        guard let occurrence = state.occurrences(on: key.day).first(where: { $0.id == key }),
+              !occurrence.isDone else { return }
+        toggleDone(occurrence)
+    }
+
     func undo() {
         guard let previous = toast?.previous else { return }
         commit(nil) { $0 = previous }
@@ -81,6 +92,7 @@ final class PlannerModel {
         state = new
         // Undo returns to the state before the latest change, so an older offer must go.
         toast = message.map { Toast(text: $0, previous: old) }
+        refreshReminders()
         return true
     }
 }

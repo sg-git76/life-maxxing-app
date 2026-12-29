@@ -10,13 +10,18 @@ struct LifeMaxxingApp: App {
     private struct Loaded {
         let container: ModelContainer
         let model: PlannerModel
+        let scheduler: ReminderScheduler
     }
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var loaded: Result<Loaded, Error>
 
     init() {
         UNUserNotificationCenter.current().delegate = Self.notificationDelegate
-        _loaded = State(initialValue: Result { try Self.load() })
+        let result = Result { try Self.load() }
+        // Set before launch finishes, so a button on a notification works with the app closed.
+        Self.notificationDelegate.scheduler = try? result.get().scheduler
+        _loaded = State(initialValue: result)
     }
 
     var body: some Scene {
@@ -25,7 +30,14 @@ struct LifeMaxxingApp: App {
             case .success(let loaded):
                 RootView()
                     .environment(loaded.model)
+                    .environment(loaded.scheduler)
                     .modelContainer(loaded.container)
+                    .onChange(of: scenePhase, initial: true) { _, phase in
+                        if phase == .active { loaded.model.refreshReminders() }
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                        loaded.model.refreshReminders()
+                    }
             case .failure(let error):
                 // Never delete the store here: it may still be recoverable.
                 ContentUnavailableView(
@@ -41,32 +53,37 @@ struct LifeMaxxingApp: App {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-sampleData") {
             let container = try PlannerContainer.open(inMemory: true)
-            return Loaded(container: container, model: try SampleData.model(container: container))
+            let model = try SampleData.model(container: container)
+            return Loaded(container: container, model: model, scheduler: ReminderScheduler(model: model))
         }
         #endif
         let container = try PlannerContainer.open()
-        return Loaded(container: container, model: try PlannerModel(repository: PlannerRepository(container: container)))
+        let model = try PlannerModel(repository: PlannerRepository(container: container))
+        let scheduler = ReminderScheduler(model: model)
+        model.refreshReminders = { Task { await scheduler.sync() } }
+        return Loaded(container: container, model: model, scheduler: scheduler)
     }
 }
 
 struct RootView: View {
+    private enum Page {
+        case calendar, settings
+    }
+
+    @Environment(PlannerModel.self) private var model
+    @State private var tab = Page.calendar
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             CalendarScreen()
                 .tabItem { Label("Calendar", systemImage: "calendar") }
+                .tag(Page.calendar)
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Page.settings)
         }
-    }
-}
-
-/// Shows reminders as banners even while the app is open.
-final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) {
-        completionHandler([.banner, .list, .sound])
+        .onChange(of: model.requestedDay, initial: true) { _, day in
+            if day != nil { tab = .calendar }
+        }
     }
 }

@@ -35,6 +35,7 @@ struct TaskEditor: View {
     ]
 
     @Environment(PlannerModel.self) private var model
+    @Environment(ReminderScheduler.self) private var scheduler
     @Environment(\.dismiss) private var dismiss
 
     private let occurrence: PlannedOccurrence?
@@ -179,7 +180,10 @@ struct TaskEditor: View {
                 ForEach(Self.leadChoices) { Text($0.label).tag($0.id) }
             }
         } footer: {
-            Text("Your choice is saved, but reminders do not arrive yet. They come with the next milestone.")
+            if scheduler.authorization == .denied, task.leadMinutes != nil {
+                Text("Notifications are off for Life-Maxxing, so this will not arrive. Turn them on from the Settings tab.")
+                    .foregroundStyle(.red)
+            }
         }
     }
 

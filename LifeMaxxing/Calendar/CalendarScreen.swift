@@ -59,6 +59,12 @@ struct CalendarScreen: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .onChange(of: model.requestedDay, initial: true) { _, day in
+            guard let day else { return }
+            show(day)
+            mode = .day
+            model.requestedDay = nil
+        }
         .task(id: scenePhase) {
             while !Task.isCancelled, scenePhase == .active {
                 model.updateNow()

@@ -1,9 +1,10 @@
+import PlannerCore
 import PlannerStore
 import SwiftData
 import SwiftUI
 import UIKit
 
-/// For now, the install test from milestone 0. It stays until the 7-day test is finished.
+/// The install test from milestone 0 stays until the 7-day test is finished.
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -18,6 +19,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                ReminderStatusSection()
+                FocusGuideSection()
                 noteSection
                 reminderSection
                 expirySection
@@ -145,5 +148,65 @@ struct SettingsView: View {
 
     private func refresh() async {
         pending = await TestReminders.pendingIDs()
+    }
+}
+
+private struct ReminderStatusSection: View {
+    @Environment(ReminderScheduler.self) private var scheduler
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            if scheduler.authorization == .denied {
+                Text("Notifications are off, so no reminders will arrive.").foregroundStyle(.red)
+                Button("Turn on notifications") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            } else if scheduler.authorization == .notDetermined {
+                Text("Add a task with a reminder, and iOS will ask to allow notifications.")
+            } else if let plan = scheduler.plan, scheduler.isAllowed {
+                LabeledContent("Scheduled", value: "\(plan.reminders.count) of \(ReminderPlanner.maximumReminders)")
+                LabeledContent("Covered until") {
+                    Text(plan.coveredUntil, format: .dateTime.weekday().day().month())
+                }
+                if plan.waitingCount > 0 {
+                    LabeledContent("Waiting for a slot", value: String(plan.waitingCount))
+                }
+                ForEach(plan.reminders.prefix(3), id: \.identifier) { reminder in
+                    LabeledContent(title(reminder)) {
+                        Text(reminder.fireDate, format: .dateTime.weekday().hour().minute())
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
+            if let error = scheduler.errorMessage {
+                Text("Some reminders could not be scheduled. \(error)").foregroundStyle(.red)
+            }
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("The soonest reminders are scheduled first. Opening the app schedules more.")
+        }
+    }
+
+    private func title(_ reminder: PlannedReminder) -> String {
+        switch reminder.kind {
+        case .signatureEnding: return "Re-sign the app"
+        case .remindersRunningOut: return "Open the app"
+        default: return reminder.title
+        }
+    }
+}
+
+private struct FocusGuideSection: View {
+    var body: some View {
+        Section {
+            DisclosureGroup("Get reminders during a Focus") {
+                Text("A Focus such as Sleep or Work silences this app unless you allow it. Do this once for each Focus you use:")
+                Text("1. Open the iPhone\u{2019}s Settings, then Focus.")
+                Text("2. Choose the Focus, then Apps.")
+                Text("3. Allow notifications from Life-Maxxing.")
+            }
+        }
     }
 }

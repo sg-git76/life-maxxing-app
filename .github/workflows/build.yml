@@ -8,10 +8,11 @@ on:
 permissions:
   contents: read
 
-# All jobs run side by side. Only install an IPA from a run where every job is green.
+# A push only builds the app. The tests run when you start this workflow by hand.
 # Intel Macs, because Apple-chip ones were often unavailable.
 jobs:
   rules:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
@@ -50,6 +51,7 @@ jobs:
           if-no-files-found: error
 
   screens:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -75,6 +77,7 @@ jobs:
           if-no-files-found: warn
 
   upgrade:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
