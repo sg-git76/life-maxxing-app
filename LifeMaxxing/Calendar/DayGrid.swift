@@ -1,7 +1,7 @@
 import PlannerCore
 import SwiftUI
 
-/// A scrolling 24-hour grid with one column for each day.
+/// A scrolling 24-hour grid for one day.
 struct DayGrid: View {
     static let gutter: CGFloat = 48
     /// One point for each minute.
@@ -18,14 +18,13 @@ struct DayGrid: View {
 
     /// Where the dragged task would land.
     private struct Landing: Equatable {
-        var dayIndex: Int
         var startMinute: Int
         var durationMinutes: Int
     }
 
-    let days: [Day]
+    let day: Day
     let onOpen: (PlannedOccurrence) -> Void
-    let onCreate: (Day, Int) -> Void
+    let onCreate: (Int) -> Void
     let onDrop: (PlannedTask, PlannedOccurrence) -> Void
 
     @Environment(PlannerModel.self) private var model
@@ -41,7 +40,7 @@ struct DayGrid: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let columnWidth = max(0, geometry.size.width - Self.gutter) / CGFloat(days.count)
+            let columnWidth = max(0, geometry.size.width - Self.gutter)
             ScrollView {
                 grid(columnWidth: columnWidth)
                     .frame(width: geometry.size.width, height: Self.gridHeight, alignment: .topLeading)
@@ -59,31 +58,27 @@ struct DayGrid: View {
                 visible = new
             }
             .task(id: drag != nil) {
-                if drag != nil { await scrollNearEdges(columnWidth: columnWidth) }
+                if drag != nil { await scrollNearEdges() }
             }
         }
         .onAppear {
             guard !hasScrolled else { return }
             hasScrolled = true
-            let hour = days.contains(model.today) ? max(0, model.clock.minute(of: model.now) / 60 - 1) : 7
+            let hour = day == model.today ? max(0, model.clock.minute(of: model.now) / 60 - 1) : 7
             position.scrollTo(y: CGFloat(hour) * Self.hourHeight)
         }
         .sensoryFeedback(.impact, trigger: drag != nil) { _, isDragging in isDragging }
     }
 
     private func grid(columnWidth: CGFloat) -> some View {
-        let landing = drag.map { self.landing(for: $0, columnWidth: columnWidth) }
+        let landing = drag.map { self.landing(for: $0) }
         return ZStack(alignment: .topLeading) {
             hourLines
-            ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                emptyColumn(day)
-                    .frame(width: columnWidth, height: Self.gridHeight)
-                    .offset(x: Self.gutter + CGFloat(index) * columnWidth)
-            }
-            ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                ForEach(CalendarLayout.place(model.state.occurrences(on: day))) { placed in
-                    block(placed, dayIndex: index, landing: landing, columnWidth: columnWidth)
-                }
+            emptySpace
+                .frame(width: columnWidth, height: Self.gridHeight)
+                .offset(x: Self.gutter)
+            ForEach(CalendarLayout.place(model.state.occurrences(on: day))) { placed in
+                block(placed, landing: landing, columnWidth: columnWidth)
             }
             nowLine
         }
@@ -110,21 +105,18 @@ struct DayGrid: View {
         .accessibilityHidden(true)
     }
 
-    private func emptyColumn(_ day: Day) -> some View {
+    private var emptySpace: some View {
         Color.clear
             .contentShape(Rectangle())
-            .overlay(alignment: .leading) {
-                if days.count > 1 { Rectangle().fill(Color(.separator)).frame(width: 0.5) }
-            }
             .onTapGesture { point in
                 let halfHour = Int(point.y / Self.hourHeight * 2)
-                onCreate(day, min(max(halfHour, 0), 46) * 30)
+                onCreate(min(max(halfHour, 0), 46) * 30)
             }
             .accessibilityHidden(true)
     }
 
     @ViewBuilder private var nowLine: some View {
-        if days.contains(model.today) {
+        if day == model.today {
             HStack(spacing: 0) {
                 Circle().fill(.red).frame(width: 8, height: 8)
                 Rectangle().fill(.red).frame(height: 2)
@@ -136,29 +128,26 @@ struct DayGrid: View {
         }
     }
 
-    private func block(
-        _ placed: PlacedOccurrence, dayIndex: Int, landing: Landing?, columnWidth: CGFloat
-    ) -> some View {
+    private func block(_ placed: PlacedOccurrence, landing: Landing?, columnWidth: CGFloat) -> some View {
         let occurrence = placed.occurrence
         let isDragged = drag?.occurrence.id == occurrence.id
         let place = isDragged && landing != nil ? landing! : Landing(
-            dayIndex: dayIndex, startMinute: occurrence.task.startMinute,
-            durationMinutes: occurrence.task.durationMinutes
+            startMinute: occurrence.task.startMinute, durationMinutes: occurrence.task.durationMinutes
         )
         let width = columnWidth / CGFloat(placed.columnCount)
         let height = CGFloat(max(place.durationMinutes, CalendarLayout.minimumVisibleMinutes))
         return TaskBlock(
             occurrence: occurrence, startMinute: place.startMinute, durationMinutes: place.durationMinutes,
-            isCompact: days.count > 1, isDragged: isDragged,
+            isDragged: isDragged,
             onOpen: { if drag == nil { onOpen(occurrence) } },
             onToggleDone: { model.toggleDone(occurrence) },
             hold: HoldAndDrag(coordinateSpace: Self.space) { phase, point in
-                handle(phase, at: point, on: occurrence, columnWidth: columnWidth)
+                handle(phase, at: point, on: occurrence)
             }
         )
         .frame(width: max(0, width - 3), height: height - 2)
         .offset(
-            x: Self.gutter + CGFloat(place.dayIndex) * columnWidth + CGFloat(placed.column) * width + 1,
+            x: Self.gutter + CGFloat(placed.column) * width + 1,
             y: CGFloat(place.startMinute)
         )
         .zIndex(isDragged ? 1 : 0)
@@ -166,9 +155,7 @@ struct DayGrid: View {
 
     // MARK: Dragging
 
-    private func handle(
-        _ phase: HoldAndDrag.Phase, at point: CGPoint, on occurrence: PlannedOccurrence, columnWidth: CGFloat
-    ) {
+    private func handle(_ phase: HoldAndDrag.Phase, at point: CGPoint, on occurrence: PlannedOccurrence) {
         switch phase {
         case .began:
             let task = occurrence.task
@@ -184,10 +171,9 @@ struct DayGrid: View {
         case .ended:
             guard var finished = drag else { return }
             finished.current = point
-            let landing = self.landing(for: finished, columnWidth: columnWidth)
+            let landing = self.landing(for: finished)
             drag = nil
             var task = occurrence.editable
-            task.recurrence.firstDay = days[landing.dayIndex]
             task.startMinute = landing.startMinute
             task.durationMinutes = landing.durationMinutes
             onDrop(task, occurrence)
@@ -196,26 +182,23 @@ struct DayGrid: View {
         }
     }
 
-    private func landing(for drag: ActiveDrag, columnWidth: CGFloat) -> Landing {
+    private func landing(for drag: ActiveDrag) -> Landing {
         let task = drag.occurrence.task
         let minutes = Double(drag.current.y - drag.start.y)
-        let originalIndex = days.firstIndex(of: drag.occurrence.day) ?? 0
         if drag.isResizing {
             return Landing(
-                dayIndex: originalIndex, startMinute: task.startMinute,
+                startMinute: task.startMinute,
                 durationMinutes: DragRules.resizedDuration(of: task, by: minutes)
             )
         }
-        let index = columnWidth > 0 ? Int(((drag.current.x - Self.gutter) / columnWidth).rounded(.down)) : originalIndex
         return Landing(
-            dayIndex: min(max(index, 0), days.count - 1),
             startMinute: DragRules.movedStart(of: task, by: minutes),
             durationMinutes: task.durationMinutes
         )
     }
 
     /// Scrolls while a task is held near the top or bottom.
-    private func scrollNearEdges(columnWidth: CGFloat) async {
+    private func scrollNearEdges() async {
         while !Task.isCancelled, let point = drag?.current {
             // The grid sits 8 points below the top of the scrolling content.
             let fingerY = point.y + 8 - visible.top

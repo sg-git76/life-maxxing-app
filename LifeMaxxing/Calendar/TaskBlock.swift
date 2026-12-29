@@ -6,7 +6,6 @@ struct TaskBlock: View {
     /// These differ from the task's own while it is being dragged.
     let startMinute: Int
     let durationMinutes: Int
-    let isCompact: Bool
     let isDragged: Bool
     let onOpen: () -> Void
     let onToggleDone: () -> Void
@@ -28,22 +27,20 @@ struct TaskBlock: View {
             .accessibilityAction { onOpen() }
             .accessibilityAction(named: doneLabel) { onToggleDone() }
             .accessibilityIdentifier("task.\(task.title)")
-            .overlay(alignment: .topTrailing) {
-                if !isCompact { checkButton }
-            }
+            .overlay(alignment: .topTrailing) { checkButton }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var content: some View {
-        RoundedRectangle(cornerRadius: isCompact ? 4 : 7)
+        RoundedRectangle(cornerRadius: 7)
             .fill(color.fill)
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(task.title)
-                        .font(isCompact ? .caption2.weight(.semibold) : .subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .strikethrough(occurrence.isDone)
-                        .lineLimit(isCompact ? 4 : durationMinutes >= 60 ? 2 : 1)
-                    if !isCompact, durationMinutes >= 40 {
+                        .lineLimit(durationMinutes >= 60 ? 2 : 1)
+                    if durationMinutes >= 40 {
                         Text(timeText + (task.repeats ? ", repeats" : ""))
                             .font(.caption)
                             .lineLimit(1)
@@ -51,16 +48,16 @@ struct TaskBlock: View {
                 }
                 .foregroundStyle(color.ink)
                 .padding(.vertical, durationMinutes < 30 ? 0 : 4)
-                .padding(.leading, isCompact ? 3 : 8)
-                .padding(.trailing, isCompact ? 1 : 34)
+                .padding(.leading, 8)
+                .padding(.trailing, 34)
             }
             .overlay(alignment: .bottom) {
                 // Shows where to hold to change the length.
-                if !isCompact, durationMinutes >= 45 {
+                if durationMinutes >= 45 {
                     Capsule().fill(color.ink.opacity(0.4)).frame(width: 24, height: 3).padding(.bottom, 4)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: isCompact ? 4 : 7))
+            .clipShape(RoundedRectangle(cornerRadius: 7))
             .opacity(occurrence.isDone && !isDragged ? 0.55 : 1)
             .shadow(color: .black.opacity(isDragged ? 0.3 : 0), radius: 8, y: 4)
     }
@@ -85,7 +82,6 @@ struct TaskBlock: View {
 
     private var accessibilityText: String {
         var parts = [task.title, timeText]
-        if isCompact { parts.append(model.clock.text(occurrence.day, .dateTime.weekday(.wide).month(.wide).day())) }
         if task.repeats { parts.append("repeats") }
         if occurrence.isDone { parts.append("done") }
         return parts.joined(separator: ", ")

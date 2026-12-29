@@ -148,17 +148,14 @@ final class CalendarUITests: XCTestCase {
         assertLabel("Stretch", contains: "9:00 AM to 10:00 AM, repeats")
     }
 
-    func testWeekViewMovesATaskToAnotherDay() throws {
+    func testWeekViewListsTasksAndFinishesThem() throws {
         app.buttons["Week"].tap()
-        XCTAssertTrue(task("Dentist").waitForExistence(timeout: 5))
+        assertLabel("Dentist", contains: "1:00 PM to 2:00 PM")
         try screenshot("week")
-        let column = (app.windows.firstMatch.frame.width - 48) / 7
-        let isLastColumn = task("Dentist").frame.minX > 48 + column * 5.5
-        let before = label(task("Dentist"))
-        drag("Dentist", fromHeight: 0.3, dx: isLastColumn ? -column : column, dy: 0)
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
-        XCTAssertNotEqual(label(task("Dentist")), before)
-        XCTAssertTrue(label(task("Dentist")).contains("1:00 PM to 2:00 PM"))
+        app.buttons["Mark done: Dentist"].tap()
+        assertLabel("Dentist", contains: "done")
+        app.buttons["Next week"].tap()
+        XCTAssertTrue(task("Dentist").waitForNonExistence(timeout: 5))
     }
 
     func testDarkAppearance() throws {

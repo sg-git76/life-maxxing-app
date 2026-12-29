@@ -20,10 +20,7 @@ struct CalendarScreen: View {
     @State private var dropped: DroppedEdit?
 
     private var day: Day { chosenDay ?? model.today }
-    private var week: [Day] {
-        let start = day.startOfWeek(firstWeekday: .first)
-        return (0..<7).map(start.adding)
-    }
+    private var weekStart: Day { day.startOfWeek(firstWeekday: .first) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,14 +30,11 @@ struct CalendarScreen: View {
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
-            dayStrip
+            strip
             Divider()
-            DayGrid(
-                days: mode == .day ? [day] : week,
-                onOpen: { editor = .existing($0) },
-                onCreate: { editor = .new(day: $0, startMinute: $1) },
-                onDrop: drop
-            )
+            content
+                .gesture(SidewaysSwipe(direction: .left) { move(1) })
+                .gesture(SidewaysSwipe(direction: .right) { move(-1) })
         }
         .overlay(alignment: .bottom) { ToastView() }
         .sheet(item: $editor) { target in
@@ -108,38 +102,43 @@ struct CalendarScreen: View {
             : model.clock.text(day, .dateTime.month(.wide).year())
     }
 
-    private var dayStrip: some View {
-        HStack(spacing: 0) {
-            // In week view each day sits above its column.
-            if mode == .week { Color.clear.frame(width: DayGrid.gutter, height: 1) }
-            ForEach(week, id: \.self) { item in
-                let isToday = item == model.today
-                let isSelected = item == day && mode == .day
-                Button {
-                    show(item)
-                    mode = .day
-                } label: {
-                    VStack(spacing: 3) {
-                        Text(item.weekday.letter)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Text(String(item.parts.day))
-                            .font(.callout.weight(isToday || isSelected ? .bold : .regular))
-                            .foregroundStyle(isSelected ? Color(.systemBackground) : isToday ? Color.red : Color.primary)
-                            .frame(width: 32, height: 32)
-                            .background(Circle().fill(isSelected ? Color.primary : Color.clear))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.clock.text(item, .dateTime.weekday(.wide).month(.wide).day()))
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+    @ViewBuilder private var strip: some View {
+        switch mode {
+        case .day:
+            CalendarStrip(selection: day, step: 1, itemWidth: 56, onSelect: show) { item, isSelected in
+                DayStripItem(day: item, isToday: item == model.today, isSelected: isSelected)
+            }
+        case .week:
+            CalendarStrip(selection: weekStart, step: 7, itemWidth: 148, onSelect: showWeek) { start, isSelected in
+                WeekStripItem(
+                    start: start, isThisWeek: start == model.today.startOfWeek(firstWeekday: .first),
+                    isSelected: isSelected
+                )
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, mode == .day ? 8 : 0)
-        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch mode {
+        case .day:
+            DayGrid(
+                day: day,
+                onOpen: { editor = .existing($0) },
+                onCreate: { editor = .new(day: day, startMinute: $0) },
+                onDrop: drop
+            )
+        case .week:
+            WeekList(
+                days: (0..<7).map(weekStart.adding),
+                onOpen: { editor = .existing($0) },
+                onCreate: { editor = .new(day: $0, startMinute: 540) },
+                onShowDay: {
+                    show($0)
+                    mode = .day
+                },
+                onDrop: drop
+            )
+        }
     }
 
     private var isChoosingScope: Binding<Bool> {
@@ -157,6 +156,11 @@ struct CalendarScreen: View {
 
     private func show(_ newDay: Day) {
         chosenDay = newDay == model.today ? nil : newDay
+    }
+
+    /// Keeps the same weekday, so switching to Day stays predictable.
+    private func showWeek(_ start: Day) {
+        show(day.adding(start.number - weekStart.number))
     }
 
     private func drop(_ task: PlannedTask, from occurrence: PlannedOccurrence) {
