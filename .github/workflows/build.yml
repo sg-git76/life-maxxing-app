@@ -9,7 +9,12 @@ permissions:
   contents: read
 
 # A push only builds the app. The tests run when you start this workflow by hand.
-# Intel Macs, because Apple-chip ones were often unavailable.
+# The app is built on two kinds of Mac at once. Use whichever finishes first.
+# A new push cancels a build that is still waiting or running.
+concurrency:
+  group: build-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   rules:
     if: github.event_name == 'workflow_dispatch'
@@ -21,8 +26,18 @@ jobs:
         run: bash scripts/run.sh swift test --package-path PlannerCore
 
   ipa:
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mac: macos-26
+            xcode: /Applications/Xcode.app
+          - mac: macos-15
+            xcode: /Applications/Xcode_26.3.app
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: ${{ matrix.xcode }}/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -46,7 +61,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LifeMaxxing-${{ github.run_number }}
+          name: LifeMaxxing-${{ github.run_number }}-${{ matrix.mac }}
           path: build/LifeMaxxing.ipa
           if-no-files-found: error
 
