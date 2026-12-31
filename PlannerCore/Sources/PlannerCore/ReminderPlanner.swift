@@ -59,6 +59,7 @@ public struct PlannedReminder: Equatable, Sendable {
         case goal(UUID)
         case signatureEnding
         case remindersRunningOut
+        case backupDue
     }
 
     public let kind: Kind
@@ -80,6 +81,7 @@ public struct PlannedReminder: Equatable, Sendable {
         case .goal(let id): return "goal.\(id.uuidString)"
         case .signatureEnding: return "upkeep.signature"
         case .remindersRunningOut: return "upkeep.window"
+        case .backupDue: return "upkeep.backup"
         }
     }
 }
@@ -95,12 +97,12 @@ public struct ReminderPlan: Equatable, Sendable {
 
 /// iOS keeps at most 64 pending reminders, so this picks the soonest ones itself.
 public enum ReminderPlanner {
-    public static let taskSlots = 52
+    public static let taskSlots = 51
     public static let goalSlots = 6
-    public static let upkeepSlots = 2
+    public static let upkeepSlots = 3
     public static let maximumReminders = taskSlots + goalSlots + upkeepSlots
     public static let windowDays = 14
-    /// Goal alerts arrive at 19:00.
+    /// Goal alerts and backup reminders arrive at 19:00.
     public static let goalAlertMinute = 19 * 60
 
     public static func plan(
@@ -109,6 +111,7 @@ public enum ReminderPlanner {
         snoozes: [Snooze],
         goals: [GoalReminderInput],
         signatureEnds: Date?,
+        backupDue: Date? = nil,
         now: Date,
         clock: LocalClock
     ) -> ReminderPlan {
@@ -153,6 +156,11 @@ public enum ReminderPlanner {
         upkeep.append(PlannedReminder(
             kind: .remindersRunningOut, fireDate: coveredUntil.addingTimeInterval(-3_600), title: ""
         ))
+        if let backupDue {
+            upkeep.append(PlannedReminder(
+                kind: .backupDue, fireDate: backupAlert(due: backupDue, now: now, clock: clock), title: ""
+            ))
+        }
         upkeep.removeAll { $0.fireDate <= now }
 
         return ReminderPlan(
@@ -170,6 +178,16 @@ public enum ReminderPlanner {
             if alert >= behindDate, alert > now { return alert }
             day = day.adding(1)
         }
+    }
+
+    /// The first 19:00 once a backup is due, then once a week until one is made.
+    private static func backupAlert(due: Date, now: Date, clock: LocalClock) -> Date {
+        var day = clock.day(of: due)
+        if clock.date(day, minute: goalAlertMinute) < due { day = day.adding(1) }
+        let daysLate = clock.day(of: now).number - day.number
+        if daysLate > 0 { day = day.adding((daysLate + 6) / 7 * 7) }
+        let alert = clock.date(day, minute: goalAlertMinute)
+        return alert > now ? alert : clock.date(day.adding(7), minute: goalAlertMinute)
     }
 
     private static func soonestFirst(_ reminders: [PlannedReminder]) -> [PlannedReminder] {

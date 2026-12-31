@@ -91,6 +91,7 @@ final class ReminderScheduler {
                 GoalReminderInput(id: $0.id, title: $0.title, pace: $0.pace)
             },
             signatureEnds: SigningInfo.expirationDate(),
+            backupDue: BackupLog.dueDate(for: state),
             now: Date(),
             clock: clock
         )
@@ -148,6 +149,10 @@ final class ReminderScheduler {
 
     func handle(_ response: UNNotificationResponse) async {
         let content = response.notification.request.content
+        if response.notification.request.identifier == "upkeep.backup" {
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier { model.requestsBackup = true }
+            return
+        }
         if let id = Self.goal(in: content) {
             if response.actionIdentifier != UNNotificationDismissActionIdentifier { model.requestedGoal = id }
             return
@@ -220,6 +225,9 @@ final class ReminderScheduler {
         case .remindersRunningOut:
             content.title = "Open Life-Maxxing"
             content.body = "Your scheduled reminders are about to run out. Opening the app schedules more."
+        case .backupDue:
+            content.title = "Back up Life-Maxxing"
+            content.body = "Export a new backup, so deleting the app cannot erase your goals and videos."
         }
         content.userInfo = info
         return UNNotificationRequest(

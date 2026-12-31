@@ -53,14 +53,14 @@ final class ReminderPlannerTests: XCTestCase {
         let result = plan(tasks, done: [done], goals: goals, signatureEnds: newYork.date(day("2026-06-05"), minute: 0))
 
         XCTAssertEqual(ReminderPlanner.maximumReminders, 60)
-        XCTAssertEqual(result.reminders.count, 60)
-        XCTAssertEqual(taskReminders(result).count, 52)
+        XCTAssertEqual(result.reminders.count, 59, "No backup was due, so its slot is free")
+        XCTAssertEqual(taskReminders(result).count, 51)
         XCTAssertEqual(goalDates(result).count, 6)
-        XCTAssertEqual(result.waitingCount, 12 * 15 - 1 - 52)
+        XCTAssertEqual(result.waitingCount, 12 * 15 - 1 - 51)
         XCTAssertFalse(result.reminders.contains { $0.kind == .task(done) })
         XCTAssertTrue(result.reminders.allSatisfy { $0.fireDate > now })
         XCTAssertEqual(result.reminders.map(\.fireDate), result.reminders.map(\.fireDate).sorted())
-        XCTAssertEqual(Set(result.reminders.map(\.identifier)).count, 60)
+        XCTAssertEqual(Set(result.reminders.map(\.identifier)).count, 59)
         XCTAssertEqual(result.coveredUntil, taskReminders(result).last?.fireDate)
     }
 

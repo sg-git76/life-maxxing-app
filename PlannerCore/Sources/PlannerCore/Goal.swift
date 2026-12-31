@@ -1,11 +1,11 @@
 import Foundation
 
-public enum MediaKind: String, Sendable {
+public enum MediaKind: String, Codable, Sendable {
     case photo, video
 }
 
 /// A photo or video kept beside the saved data. The file itself lives outside these rules.
-public struct MediaItem: Identifiable, Hashable, Sendable {
+public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let fileName: String
     public let kind: MediaKind
@@ -24,7 +24,7 @@ public struct MediaItem: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct ProgressEntry: Identifiable, Hashable, Sendable {
+public struct ProgressEntry: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let date: Date
     /// The new total, not the amount added.
@@ -42,7 +42,7 @@ public struct ProgressEntry: Identifiable, Hashable, Sendable {
 }
 
 /// What you chose when the goal was behind, in your own words.
-public struct GoalDecision: Identifiable, Hashable, Sendable {
+public struct GoalDecision: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let date: Date
     public let choice: RescueChoice
@@ -65,7 +65,7 @@ public struct GoalDecision: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct Goal: Identifiable, Hashable, Sendable {
+public struct Goal: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var title: String
     /// What is counted, such as "km". May be empty.
@@ -154,6 +154,16 @@ public struct Goal: Identifiable, Hashable, Sendable {
 
     public mutating func addWhy(_ why: MediaItem) {
         whys.append(why)
+    }
+
+    /// Takes photos and videos off the goal. Progress keeps its numbers, and the current why always stays.
+    public mutating func removeMedia(_ ids: Set<MediaItem.ID>) {
+        let current = why?.id
+        whys.removeAll { ids.contains($0.id) && $0.id != current }
+        entries = entries.map { entry in
+            guard let proof = entry.proof, ids.contains(proof.id) else { return entry }
+            return ProgressEntry(id: entry.id, date: entry.date, total: entry.total, note: entry.note)
+        }
     }
 
     public var rescueChoices: [RescueChoice] {

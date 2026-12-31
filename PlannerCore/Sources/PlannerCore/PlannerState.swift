@@ -31,6 +31,10 @@ public struct PlannerState: Equatable, Sendable {
         goals[id] = nil
     }
 
+    public mutating func removeMedia(_ ids: Set<MediaItem.ID>) {
+        for id in goals.keys { goals[id]?.removeMedia(ids) }
+    }
+
     /// Earliest first. Longer tasks come first when two start together.
     public func occurrences(on day: Day) -> [PlannedOccurrence] {
         tasks.values.compactMap { task -> PlannedOccurrence? in

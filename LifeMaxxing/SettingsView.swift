@@ -8,6 +8,7 @@ import UIKit
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(PlannerModel.self) private var model
     @Query(sort: \ProofNote.savedAt, order: .reverse) private var notes: [ProofNote]
 
     @State private var draft = ""
@@ -19,6 +20,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                backupSection
                 ReminderStatusSection()
                 FocusGuideSection()
                 noteSection
@@ -28,6 +30,7 @@ struct SettingsView: View {
                 detailsSection
             }
             .navigationTitle("Settings")
+            .navigationDestination(isPresented: showingBackup) { BackupScreen() }
             .alert("Life-Maxxing", isPresented: showingMessage) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -38,6 +41,30 @@ struct SettingsView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refresh() } }
         }
+    }
+
+    private var backupSection: some View {
+        Section("Your data") {
+            Button { model.requestsBackup = true } label: {
+                LabeledContent {
+                    HStack(spacing: 6) {
+                        if let last = BackupLog.lastBackup {
+                            Text(last, format: .dateTime.day().month())
+                        } else {
+                            Text("Never")
+                        }
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                    }
+                } label: {
+                    Text("Backup").foregroundStyle(Color.primary)
+                }
+            }
+            NavigationLink("Storage") { StorageScreen() }
+        }
+    }
+
+    private var showingBackup: Binding<Bool> {
+        Binding(get: { model.requestsBackup }, set: { model.requestsBackup = $0 })
     }
 
     private var noteSection: some View {
@@ -250,6 +277,7 @@ private struct ReminderStatusSection: View {
         switch reminder.kind {
         case .signatureEnding: return "Re-sign the app"
         case .remindersRunningOut: return "Open the app"
+        case .backupDue: return "Back up the app"
         default: return reminder.title
         }
     }

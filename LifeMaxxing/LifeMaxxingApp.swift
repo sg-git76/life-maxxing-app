@@ -57,8 +57,11 @@ struct LifeMaxxingApp: App {
             return Loaded(container: container, model: model, scheduler: ReminderScheduler(model: model))
         }
         #endif
+        // Before the store is opened, because opening it may change its format.
+        SafetyCopy.prepareForUpdate()
         let container = try PlannerContainer.open()
         let model = try PlannerModel(repository: PlannerRepository(container: container))
+        SafetyCopy.updateSucceeded()
         let scheduler = ReminderScheduler(model: model)
         model.refreshReminders = { Task { await scheduler.sync() } }
         return Loaded(container: container, model: model, scheduler: scheduler)
@@ -92,6 +95,9 @@ struct RootView: View {
         }
         .onChange(of: model.requestedGoal, initial: true) { _, goal in
             if goal != nil { tab = .goals }
+        }
+        .onChange(of: model.requestsBackup, initial: true) { _, requested in
+            if requested { tab = .settings }
         }
         .task(id: scenePhase) {
             while !Task.isCancelled, scenePhase == .active {

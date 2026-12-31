@@ -1,6 +1,6 @@
 import Foundation
 
-public struct PlannedTask: Identifiable, Hashable, Sendable {
+public struct PlannedTask: Identifiable, Hashable, Codable, Sendable {
     public static let minimumDuration = 5
 
     public var id: UUID
@@ -48,7 +48,7 @@ public enum TaskProblem: Sendable {
     case noTitle, endTooEarly, noWeekdays, neverOccurs
 }
 
-public enum OccurrenceMark: String, Sendable {
+public enum OccurrenceMark: String, Codable, Sendable {
     case done, skipped
 }
 

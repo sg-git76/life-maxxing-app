@@ -25,7 +25,7 @@ enum MediaError: LocalizedError {
 enum MediaStore {
     private static let largestPhotoSide = 2_400
 
-    private static var folder: URL {
+    static var folder: URL {
         URL.applicationSupportDirectory.appending(path: "Media", directoryHint: .isDirectory)
     }
 
@@ -57,6 +57,43 @@ enum MediaStore {
 
     static func delete(_ items: some Sequence<MediaItem>) {
         for item in items { try? FileManager.default.removeItem(at: url(for: item)) }
+    }
+
+    /// Moves restored files into place and returns the ones that are new here.
+    /// A file that is already here, whole, is left alone. If anything fails, the new ones are taken out again.
+    static func bringIn(_ items: Set<MediaItem>, from source: URL) throws -> [MediaItem] {
+        let manager = FileManager.default
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        var added: [MediaItem] = []
+        do {
+            for item in items {
+                let from = source.appending(path: item.fileName)
+                let to = url(for: item)
+                guard let size = byteCount(of: from), byteCount(of: to) != size else { continue }
+                if manager.fileExists(atPath: to.path) {
+                    _ = try manager.replaceItemAt(to, withItemAt: from)
+                } else {
+                    try manager.moveItem(at: from, to: to)
+                    added.append(item)
+                }
+            }
+        } catch {
+            delete(added)
+            throw error
+        }
+        return added
+    }
+
+    /// Nil when there is no such file.
+    static func byteCount(of url: URL) -> Int? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
+    }
+
+    /// Files no goal uses, left behind when the app was closed before it could clear them.
+    static func leftovers(keeping items: Set<MediaItem>) -> [URL] {
+        let kept = Set(items.map(\.fileName))
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { !kept.contains($0.lastPathComponent) }
     }
 
     /// Saves a smaller JPEG, the right way up.

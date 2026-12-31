@@ -21,6 +21,8 @@ final class PlannerModel {
     var requestedDay: Day?
     /// Set when a goal alert is tapped. The Goals tab opens that goal and clears it.
     var requestedGoal: Goal.ID?
+    /// Set when the backup reminder is tapped. Settings opens the backup page.
+    var requestsBackup = false
     /// Called after every change. Does nothing for sample data.
     @ObservationIgnored var refreshReminders: () -> Void = {}
 
@@ -102,6 +104,32 @@ final class PlannerModel {
         commit("Goal deleted") { $0.deleteGoal(id) }
     }
 
+    // MARK: Backup and storage
+
+    /// Every file the planner or the Undo offer still needs.
+    var mediaInUse: Set<MediaItem> { state.media.union(toast?.previous.media ?? []) }
+
+    @discardableResult
+    func removeMedia(_ ids: Set<MediaItem.ID>) -> Bool {
+        commit("Removed") { $0.removeMedia(ids) }
+    }
+
+    /// Swaps in a restored planner. Its files are moved in first, so nothing points to a missing one.
+    /// Returns what went wrong, or nil once everything is saved.
+    func replaceEverything(with restored: PlannerState, mediaFolder: URL) -> String? {
+        do {
+            let added = try MediaStore.bringIn(restored.media, from: mediaFolder)
+            guard commit("Backup restored", { $0 = restored }) else {
+                MediaStore.delete(added)
+                defer { errorMessage = nil }
+                return errorMessage ?? "Nothing was changed."
+            }
+            return nil
+        } catch {
+            return "Nothing was changed. \(error.localizedDescription)"
+        }
+    }
+
     // MARK: Undo
 
     func undo() {
@@ -112,7 +140,7 @@ final class PlannerModel {
     func dismissToast(_ id: Toast.ID) {
         guard let current = toast, current.id == id else { return }
         toast = nil
-        MediaStore.delete(current.previous.media.subtracting(state.media))
+        deleteFiles(of: current.previous.media, keeping: state.media)
     }
 
     /// The screens only change once the save has worked.
@@ -132,11 +160,18 @@ final class PlannerModel {
         state = new
         // Undo returns to the state before the latest change, so an older offer must go.
         // Files go too, once neither the planner nor the new offer needs them.
-        var unused = old.media.union(toast?.previous.media ?? []).subtracting(new.media)
-        if message != nil { unused.subtract(old.media) }
-        MediaStore.delete(unused)
+        deleteFiles(
+            of: old.media.union(toast?.previous.media ?? []),
+            keeping: message == nil ? new.media : new.media.union(old.media)
+        )
         toast = message.map { Toast(text: $0, previous: old) }
         refreshReminders()
         return true
+    }
+
+    /// Compares by file name, because that is what would be lost.
+    private func deleteFiles(of items: Set<MediaItem>, keeping kept: Set<MediaItem>) {
+        let names = Set(kept.map(\.fileName))
+        MediaStore.delete(items.filter { !names.contains($0.fileName) })
     }
 }

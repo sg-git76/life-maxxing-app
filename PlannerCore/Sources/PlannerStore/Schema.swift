@@ -208,6 +208,9 @@ enum MigrationPlan: SchemaMigrationPlan {
 }
 
 public enum PlannerContainer {
+    /// Where SwiftData keeps the app's own store.
+    public static var storeURL: URL { URL.applicationSupportDirectory.appending(path: "default.store") }
+
     /// Nil uses the app's normal place, the one milestone 0 used.
     public static func open(at url: URL? = nil, inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(versionedSchema: SchemaV4.self)
