@@ -96,6 +96,7 @@ struct GoalBar: View {
             }
         }
         .frame(height: 8)
+        .animation(.snappy(duration: 0.4), value: report.completion)
         .padding(.vertical, 4)
         .accessibilityHidden(true)
     }

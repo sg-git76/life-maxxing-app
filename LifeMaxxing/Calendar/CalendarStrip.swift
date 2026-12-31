@@ -12,10 +12,16 @@ struct CalendarStrip<Item: View>: View {
     let onSelect: (Day) -> Void
     @ViewBuilder let item: (Day, Bool) -> Item
 
+    @Environment(PlannerModel.self) private var model
+
     var body: some View {
         GeometryReader { geometry in
             let middle = geometry.size.width / 2
             let itemWidth = self.itemWidth
+            let clock = model.clock
+            let fullStyle: Date.FormatStyle = step == 1
+                ? Date.FormatStyle.dateTime.weekday(.wide).month(.wide).day()
+                : Date.FormatStyle.dateTime.month(.wide).day()
             SnapScroller(
                 selection: selection, step: step, itemWidth: itemWidth, viewportWidth: geometry.size.width,
                 behavior: .strip, onSelect: onSelect
@@ -26,6 +32,10 @@ struct CalendarStrip<Item: View>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SteadyButtonStyle())
+                // The strip has a fixed height, so with large text, holding an item shows it big.
+                .accessibilityShowsLargeContentViewer {
+                    Text(clock.text(day, fullStyle))
+                }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .visualEffect { content, proxy in
                     let x = proxy.frame(in: .named("calendar.strip")).midX

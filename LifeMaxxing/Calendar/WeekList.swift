@@ -47,7 +47,7 @@ struct WeekList: View {
             Button { onCreate(day) } label: {
                 Image(systemName: "plus")
                     .foregroundStyle(.secondary)
-                    .frame(width: 40, height: 44)
+                    .frame(minWidth: 40, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -112,6 +112,7 @@ private struct WeekTaskRow: View {
     let onToggleDone: () -> Void
 
     @Environment(PlannerModel.self) private var model
+    @State private var checks = 0
 
     private var task: PlannedTask { occurrence.task }
     private var color: TaskColor { .at(task.colorIndex) }
@@ -140,18 +141,23 @@ private struct WeekTaskRow: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen() }
             .accessibilityIdentifier("task.\(task.title)")
-            Button(action: onToggleDone) {
+            Button {
+                checks += 1
+                onToggleDone()
+            } label: {
                 Image(systemName: occurrence.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(width: 44, height: 44)
+                    .font(.body.weight(.medium))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(doneLabel): \(task.title)")
+            .sensoryFeedback(.impact(weight: .light), trigger: checks)
         }
-        .foregroundStyle(color.ink)
-        .background(RoundedRectangle(cornerRadius: 8).fill(color.fill))
-        .opacity(occurrence.isDone ? 0.55 : 1)
+        // Finished tasks step back, but their words stay readable.
+        .foregroundStyle(color.ink.opacity(occurrence.isDone ? 0.75 : 1))
+        .background(RoundedRectangle(cornerRadius: 8).fill(color.fill.opacity(occurrence.isDone ? 0.5 : 1)))
     }
 
     private var accessibilityText: String {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Buttons side by side, with a highlight that slides to the chosen one.
 /// Replaces the system control, which flashes when pressed.
@@ -6,6 +7,11 @@ struct SlidingToggle<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let label: (Option) -> String
+
+    /// Brighter than the track in dark mode too, so it looks raised and not like a hole.
+    private static var thumb: Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGray2.resolvedColor(with: $0) : .white })
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -24,8 +30,8 @@ struct SlidingToggle<Option: Hashable>: View {
             GeometryReader { geometry in
                 let width = geometry.size.width / CGFloat(max(options.count, 1))
                 Capsule()
-                    .fill(Color(.systemBackground))
-                    .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 0.5))
+                    .fill(Self.thumb)
+                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                     .frame(width: width)
                     .offset(x: width * CGFloat(options.firstIndex(of: selection) ?? 0))
                     .animation(.snappy(duration: 0.25), value: selection)

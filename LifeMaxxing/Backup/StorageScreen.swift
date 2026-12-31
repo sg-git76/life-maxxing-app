@@ -21,6 +21,8 @@ struct StorageScreen: View {
 
     @Environment(PlannerModel.self) private var model
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     @State private var disk = DiskUse()
     @State private var viewed: MediaItem?
     @State private var removing: Row?
@@ -115,7 +117,10 @@ struct StorageScreen: View {
     }
 
     private func row(_ row: Row) -> some View {
-        HStack(spacing: 12) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Button { viewed = row.item } label: {
                 MediaThumbnail(url: MediaStore.url(for: row.item), kind: row.item.kind)
                     .frame(width: 56, height: 56)
@@ -129,7 +134,7 @@ struct StorageScreen: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !row.isCurrentWhy {
                 Button("Remove", systemImage: "trash", role: .destructive) { removing = row }
                     .labelStyle(.iconOnly)

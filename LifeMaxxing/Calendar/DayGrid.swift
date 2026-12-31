@@ -180,6 +180,8 @@ private struct HourLines: View {
             .frame(height: 14)
             .offset(y: CGFloat(hour) * DayGrid.hourHeight - 7)
         }
+        // The hours have a fixed width. Larger text would be cut off.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityHidden(true)
     }
 }
@@ -247,6 +249,8 @@ private struct DayColumn: View {
                 onHold(phase, point, occurrence)
             }
         )
+        // One minute is one point, so blocks cannot grow. The week list and the editor show text at any size.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(width: max(0, width - 3), height: height - 2)
         .offset(
             x: CGFloat(placed.column) * width + 1,

@@ -186,6 +186,8 @@ private struct GoalHistory: View {
     let onView: (MediaItem) -> Void
     let onRemove: (ProgressEntry) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("History").font(.headline).accessibilityAddTraits(.isHeader)
@@ -245,7 +247,11 @@ private struct GoalHistory: View {
     }
 
     private func row(title: String, date: Date, note: String, media: MediaItem?, label: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Beside a picture, the largest text would have only a few letters a line.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             if let media {
                 Button { onView(media) } label: {
                     MediaThumbnail(url: MediaStore.url(for: media), kind: media.kind)

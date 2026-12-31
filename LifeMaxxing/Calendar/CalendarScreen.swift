@@ -12,6 +12,7 @@ struct CalendarScreen: View {
     }
 
     @Environment(PlannerModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode = Mode.day
     /// Nil follows today, so the app opens on the right day after midnight.
     @State private var chosenDay: Day?
@@ -56,18 +57,27 @@ struct CalendarScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 4) {
+        // With the largest text the buttons go on a line of their own.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             Text(title)
                 .font(.title2.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("calendar.title")
-            Spacer(minLength: 8)
-            Button("Today") { chosenDay = nil }
-            headerButton("chevron.left", mode == .day ? "Previous day" : "Previous week") { move(-1) }
-            headerButton("chevron.right", mode == .day ? "Next day" : "Next week") { move(1) }
-            headerButton("plus", "New task") { editor = .new(day: day, startMinute: 540) }
+                .layoutPriority(1)
+            HStack(spacing: 4) {
+                Spacer(minLength: 8)
+                Button("Today") { chosenDay = nil }
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                headerButton("chevron.left", mode == .day ? "Previous day" : "Previous week") { move(-1) }
+                headerButton("chevron.right", mode == .day ? "Next day" : "Next week") { move(1) }
+                headerButton("plus", "New task") { editor = .new(day: day, startMinute: 540) }
+            }
         }
         .padding(.leading, 16)
         .padding(.trailing, 6)
@@ -78,7 +88,7 @@ struct CalendarScreen: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .frame(width: 40, height: 44)
+                .frame(minWidth: 40, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)

@@ -41,10 +41,9 @@ struct PaceChart: View {
             .chartXScale(domain: goal.startDate...max(goal.deadline, goal.entries.last?.date ?? goal.deadline))
             .chartLegend(.hidden)
             .frame(height: 200)
-            HStack(spacing: 16) {
-                key("You", color: .blue)
-                key("Steady pace", color: .secondary)
-                if goal.state == .active { key("Today", color: .red) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { keys }
+                VStack(alignment: .leading, spacing: 4) { keys }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -52,10 +51,16 @@ struct PaceChart: View {
         }
     }
 
+    @ViewBuilder private var keys: some View {
+        key("You", color: .blue)
+        key("Steady pace", color: .secondary)
+        if goal.state == .active { key("Today", color: .red) }
+    }
+
     private func key(_ text: String, color: Color) -> some View {
         HStack(spacing: 5) {
             Capsule().fill(color).frame(width: 14, height: 3)
-            Text(text)
+            Text(text).fixedSize()
         }
     }
 

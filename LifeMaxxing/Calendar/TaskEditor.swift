@@ -46,6 +46,7 @@ struct TaskEditor: View {
     @State private var weekdays: Set<Weekday>
     @State private var problem: TaskProblem?
     @State private var question: ScopeQuestion?
+    @State private var isAskingDiscard = false
     @FocusState private var isTitleFocused: Bool
 
     init(target: EditorTarget, onSaved: @escaping (Day) -> Void) {
@@ -88,7 +89,9 @@ struct TaskEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        if task == original { dismiss() } else { isAskingDiscard = true }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
@@ -109,8 +112,11 @@ struct TaskEditor: View {
                 Text(model.errorMessage ?? "")
             }
         }
-        // A swipe must not throw away typing. Cancel still does.
         .interactiveDismissDisabled(task != original)
+        .alert(occurrence == nil ? "Discard this task?" : "Discard your changes?", isPresented: $isAskingDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .onAppear { isTitleFocused = occurrence == nil }
         .onChange(of: task) { problem = nil }
     }
